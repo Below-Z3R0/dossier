@@ -16,11 +16,13 @@ data/<slug>.json  →  app Next.js (lee el archivo en el servidor en cada reques
 1. El agente escribe o actualiza `data/<slug>.json` (validado contra `dossier.v1`).
 2. `bun install` y después `bun run dev` (o `bun run build && bun run start`) sirve la app en
    `localhost:3000`.
-3. `/` lista los documentos: título, subtítulo, cantidad de fichas y fecha; los JSON inválidos
-   aparecen con su error.
+3. `/` lista los documentos: título, subtítulo, cantidad de fichas y fecha. Los `.json` que no
+   validan aparecen con su error; los nombres que no cumplen `/^[a-z0-9-]+$/` también se listan con
+   el error `invalid_slug` en vez de desaparecer.
 4. `/d/<slug>` muestra encabezado, filtros, búsqueda y fichas. Si se cambia el JSON, al recargar
    ya está lo nuevo: **no hay paso de build por documento**. Un slug inválido o inexistente da 404;
-   un JSON que existe pero no valida muestra un panel con los errores de Zod.
+   un JSON que existe pero no valida, o un archivo ilegible (`read_error`), muestra un panel con el
+   error y sus issues de Zod.
 
 Es el mismo gesto que cambiarle el contenido a un portfolio: los datos viven en archivos, la
 presentación es fija y reutilizable.
@@ -82,12 +84,12 @@ src/app/                  Next.js 16 (App Router)
   not-found.tsx           404 con link al índice
   error.tsx               límite de error de cliente
   globals.css             tokens de Tailwind v4 y las 4 paletas
-src/dossier/              componentes puros y lógica (sin imports de Next)
+src/dossier/              componentes puros, validación y lógica (sin imports de Next)
   schema.ts               validación Zod de dossier.v1
   search.ts               normalización, filtrado por facetas y búsqueda
   tones.ts                clases de tono neutral/good/warn/bad
   document.tsx            encabezado, browser y pie
-  browser.tsx             único islote cliente: estado de filtros y useMemo
+  browser.tsx             islote con estado: filtros, useMemo y estados vacíos
   filters.tsx             controles nativos (botones aria-pressed, select, input search)
   card.tsx                ficha completa
 src/lib/
@@ -102,14 +104,22 @@ src/components/hooks/     themeProvider (next-themes)
   reiniciar para ver un JSON nuevo. En desarrollo además hay recarga en caliente.
 - **Validación en el borde.** `schema.ts` valida con Zod antes de renderizar; un JSON inválido
   muestra el error con sus issues, no una pantalla rota. El slug se valida contra
-  `/^[a-z0-9-]+$/` antes de tocar el sistema de archivos.
+  `/^[a-z0-9-]+$/` antes de tocar el sistema de archivos. `listDocuments` devuelve una entrada por
+  cada `.json` (los nombres inválidos con `invalid_slug`), y `readDocument` distingue
+  `invalid_slug`, `not_found` (incluye `EISDIR`/`ENOTDIR`), `invalid_json`, `invalid_document` y
+  `read_error`.
+- **Reglas del schema que protegen la UI.** Fecha calendario real, `id` de ficha/faceta
+  `/^[A-Za-z0-9_-]+$/`, `options: []` solo en `select`, `all_label` solo en `segmented`, `"all"`
+  reservado como centinela (no vale como opción ni como valor de item), claves `__proto__`,
+  `constructor` y `prototype` rechazadas, y `href` http/https con host normalizado.
 - **Los datos no llevan HTML.** Todo string se renderiza como texto de React; sin
   `dangerouslySetInnerHTML` ni `innerHTML`.
 
 ## Stack
 
 React 19 · Next.js 16 (App Router + Turbopack) · TypeScript · Tailwind v4 · Zod · next-themes ·
-Bun · Biome. Sin base de datos, sin autenticación ni servicios externos.
+Bun · Biome. Sin base de datos, sin autenticación ni servicios externos. Tema con 4 paletas
+(`light`, `dark`, `rosepine-dark`, `rosepine-light`) y `system` por defecto.
 
 ## Comandos
 

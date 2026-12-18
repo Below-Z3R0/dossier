@@ -32,7 +32,7 @@ bun test
 | `documents.test.ts` · `listDocuments` | Orden y estado de cada archivo | 3 JSON en tmp | orden alfabético, 1 ok y 2 con error |
 | `documents.test.ts` · directorio inexistente | `ENOENT` en `readdir` | ruta ausente | `[]` |
 
-## Casos de borde (fase tester, commit f7e6170)
+## Casos de borde
 
 ### `src/dossier/schema.edge.test.ts`
 
@@ -41,24 +41,27 @@ bun test
 | acepta los límites exactos (120/300/2000/200/60/2000/500) | Límites de longitud inclusivos | strings del largo máximo | `success: true` |
 | rechaza cada límite superado en 1 (121/301/2001/201/61/2001/501) | Límites exclusivos | strings de largo máximo + 1 | `success: false` |
 | rechaza fechas con formato inválido | Regex `YYYY-MM-DD` | `2026-1-1`, `2026/01/01`, `30-11-2026`, `ayer`, ISO con hora, `""` | `success: false` |
-| rechaza fechas imposibles | Calendario real | `2026-13-40`, `2026-02-30`, `2026-00-00`, `2026-12-32` | `[]` de fechas aceptadas |
+| rechaza fechas imposibles | Calendario real (round-trip UTC) | `2026-13-40`, `2026-02-30`, `2026-00-00`, `2026-12-32` | `[]` de fechas aceptadas |
 | rechaza ids vacíos | `min(1)` en id ficha/faceta/opción/título | `""` en cada campo | `success: false` |
-| id con espacios o # se acepta | Ancla `#item-<id>` | `id: " "`, `id: "a b#c"` | `success: true` (limitación) |
-| title solo con espacios se acepta | `min(1)` sin trim | `title: " "` | `success: true` (limitación) |
+| rechaza ids con espacios o # | Regex `[A-Za-z0-9_-]` del ancla | `id: " "`, `id: "a b#c"`, `id: "a#b"` | `success: false` |
+| acepta ids con mayúsculas, dígitos y guión (E-01) | Compatibilidad con el demo | `id: "E-01"` | `success: true` |
+| rechaza title solo con espacios | `trim().min(1)` | `title: " "` | `success: false` |
 | rechaza facetas con id duplicado | Unicidad de `facets[].id` | dos facetas `plan` | `false` + issue «duplicada» |
 | rechaza opciones con value duplicado | Unicidad de `options[].value` | `D` repetido | `false` + issue «duplicada» |
 | `options: []` es válido en select | Opciones derivadas | `kind: "select"`, `options: []`, item `plan: "D"` | `success: true` |
 | rechaza `options: []` en segmented | Spec §3: vacío solo en `select` | `kind: "segmented"`, `options: []` | `success: false` |
 | rechaza `all_label` en select | Spec §3: `all_label` solo en `segmented` | `kind: "select"` con `all_label` | `success: false` |
 | default inexistente / `all` / opción real | Validación de `default` | `X`, `all`, `D` | `false`, `true`, `true` |
-| acepta option con value `all` | Centinela «sin filtro» vs dato | `options: [{value:"all"}]` | `success: true` (limitación) |
+| acepta default derivado cuando select tiene options vacías | H2: default no-`all` con opciones derivadas | `kind:"select"`, `options:[]`, `default:"alto"` | `success: true` |
+| rechaza option con value `all` y valor de faceta `all` | H3: centinela reservado | `options:[{value:"all"}]`, item `facets:{plan:"all"}` | `success: false` |
 | valor fuera de opciones vs derivado | `superRefine` | `plan: "Z"` declarado, `plan: "cualquiera"` derivado | `false`, `true` |
 | rechaza item con faceta no declarada | Referencia cruzada | `facets: { fantasma: "x" }` | `success: false` |
 | rechaza item con faceta `__proto__` no declarada | Clave prototipo en `facets` | `JSON.parse` con `"facets":{"__proto__":"D"}` | `success: false` |
+| rechaza ids y claves de faceta reservadas | M1: `__proto__`, `constructor`, `prototype` | id de faceta y clave de item | `success: false` |
 | rechaza valores de faceta no string | Tipo del valor | `facets: { plan: 7 }` | `success: false` |
-| rechaza `javascript:`, `data:`, `vbscript:`, `file:` | Protocolo de enlace | 11 variantes (mayúsculas, tab, `//`, `/`, sin esquema, vacío) | `success: false` |
-| acepta http/https en mayúsculas y espacios | `new URL` normaliza | `http://`, `https://`, `HTTPS://EXAMPLE.COM`, con espacios | `success: true` |
-| acepta `http:alert(1)` sin host | `http:` sin `//` | `http:alert(1)` | `success: true` (limitación) |
+| rechaza `javascript:`, `data:`, `vbscript:`, `file:` | Protocolo de enlace | 12 variantes (mayúsculas, tab, `//`, `/`, sin esquema, vacío, `https://`) | `success: false` |
+| acepta http/https en mayúsculas y espacios | Trim + normalización | `http://`, `https://`, `HTTPS://EXAMPLE.COM`, con espacios | `success: true` y href sin espacios |
+| rechaza `http:alert(1)` sin host | Exige `http(s)://` y hostname | `http:alert(1)` | `success: false` |
 | rechaza documento vacío, array, null, primitivos y sin items | Tipos de raíz | `{}`, `[]`, `null`, string, número, sin `items` | `success: false` |
 | acepta `items: []` | Documento sin fichas válido | `items: []` | `success: true` |
 | rechaza tipos incorrectos | 16 casos: items objeto, chips número, fields número, badges tone número, meta.lang, demo string, search `{}`, facets objeto, kind `buttons`, pending string, callout text número, list número | lista de 16 | todos `success: false` |
@@ -80,8 +83,8 @@ bun test
 | faceta desconocida en `selectedFacets` | `!==` con `undefined` | `{ fantasma: "x" }` | `[]` |
 | faceta desconocida con valor `all` | `all` se saltea antes | `{ fantasma: "all" }` | 3 items |
 | valor con otra caja o vacío | Igualdad estricta | `plan: "d"`, `plan: ""` | `[]` |
-| valor real `all` en item | Centinela vs dato | item `plan: "all"` + `{ plan: "all" }` | solo el item `all` |
-| `facetOptions` únicos, ordenados, `""` descartado | Derivación | 5 items con `plan` T/D/""/sin clave | `D`, `T` |
+| valor real `all` en item | Centinela vs dato | item `plan: "all"` + `{ plan: "all" }` | devuelve todos: documenta que `all` no filtra; el schema rechaza esos datos |
+| `facetOptions` únicos, ordenados, `""` descartado | Derivación | 5 items con `plan` T/D/`""`/sin clave | `D`, `T` |
 | `facetOptions` sin datos | Borde vacío | `[]` | `[]` |
 | `facetOptions` con opciones declaradas | Respeta declaradas | facet `segmented` con `D` | `D` aunque los items no la usen |
 
@@ -97,52 +100,51 @@ bun test
 | `null`, array raíz y doc inválido | Zod | `null`, `[]`, meta sin `lang` | `invalid_document` con issues |
 | path del issue | Mapeo `issue.path` | meta sin `lang` | incluye `meta.lang` |
 | JSON con espacios/tabs iniciales | Parseo permitido | `\n\t {…}` | `ok: true` |
-| directorio con nombre `.json` | `EISDIR` | dir `profundo.json` | `ok: false` (`not_found`) en vez de lanzar |
-| `listDocuments` filtra y ordena | Extensiones, dirs, puntos, `_` | 9 JSON + `.JSON` + `a.b.json` + `.oculto.json` + `notas.txt` + `sub.json/` + `profundo.json/` | 9 slugs en orden, sin los ignorados |
+| directorio con nombre `.json` | `EISDIR` | dir `profundo.json` | `ok: false` con `not_found`, sin lanzar |
+| `listDocuments` incluye slugs inválidos | H1: nombres con `.`/.oculto | `a.b.json`, `.oculto.json`, dirs, `.JSON`, `notas.txt` | entradas con `error: "invalid_slug"` y mensaje; ignora dirs, `.JSON` y `.txt` |
 | `listDocuments` mezcla válidos e inválidos | Estado y mensaje por entrada | mismos archivos | 3 ok, 6 con error y mensaje `dossier.v1` / `invalid_json` |
 | `listDocuments` documento completo | Datos parseados | `valido.json` | `meta.title` y 1 item |
 | `listDocuments` directorio inexistente | `ENOENT` en `readdir` | ruta ausente | `[]` |
 
-## Rojos (bugs reales documentados en el test)
+## Cobertura de los fixes del review
 
-| Test | Bug | Entrada | Observado |
-|---|---|---|---|
-| `schema.edge` · rechaza fechas imposibles | `src/dossier/schema.ts:3-5` — `isoDateSchema` solo valida regex `^\d{4}-\d{2}-\d{2}$`, no que la fecha exista | `generated_at: "2026-13-40"`, `"2026-02-30"`, `"2026-00-00"`, `"2026-12-32"` | las cuatro pasan el schema (`success: true`) |
-| `schema.edge` · rechaza `options: []` en segmented | `src/dossier/schema.ts:37` — `options` es `z.array(...)` para ambos `kind`; el spec §3 dice «En `select` pueden ser `[]`» | `facets: [{ id:"plan", kind:"segmented", options:[], default:"all" }]` | `success: true` |
-| `schema.edge` · rechaza `all_label` en select | `src/dossier/schema.ts:39` — `all_label` opcional sin atarse a `kind: "segmented"` (spec §3: «Solo en `segmented`») | faceta `kind:"select"` con `all_label:"Todos"` | `success: true` |
-| `schema.edge` · rechaza item con faceta `__proto__` no declarada | `src/dossier/schema.ts:79` — `z.record(z.string(), z.string())` descarta la clave `__proto__` antes de `superRefine`; la faceta no declarada nunca se reporta | `{"items":[{"id":"a","title":"A","facets":{"__proto__":"D"}}]}` | `success: true`, sin issue |
-| `search.edge` · item con valor real `all` | `src/dossier/search.ts:34` — el centinela `selectedValue === "all"` se confunde con un valor real de item; además el schema admite `option.value = "all"` | item `facets: { plan: "all" }` + `filterItems(items, { plan: "all" }, "")` | devuelve todos los items (`["1","2"]`) en vez de `["1"]` |
-| `documents.edge` · directorio con nombre `.json` | `src/lib/documents.ts:43-52` — solo se captura `ENOENT`; `readFile` sobre un directorio lanza `EISDIR` y se re-propaga (un `data/x.json/` daría 500 en `/d/x`) | `readDocument("profundo", tmp)` con dir `profundo.json/` | lanza `EISDIR` en vez de devolver `{ ok: false, error: "not_found" }` |
-
-## Verificación de runtime (build real, `bun run start` en :3000)
-
-| Caso | Resultado real |
+| Fix | Test que lo cubre |
 |---|---|
-| `GET /` | `200`; lista los documentos de `data/` |
-| `GET /d/dossier-demo` | `200`; 8 nodos `data-slot="card"` |
-| `GET /d/no-existe` | `404` |
-| `GET /d/..` y `GET /d/%2e%2e` (`--path-as-is`) | `200` con el HTML idéntico a `/` (el router normaliza la ruta a la home; no filtra archivos ni datos de `data/`); no hay `404` |
-| `GET /d/../../examples/dossier-demo` | `404` |
-| `data/zz-test-invalido.json` temporal inválido (`items` objeto, sin `lang`) | `200` con panel «El documento no es válido», issues listados, sin 500 |
-| `data/zz-test-xss.json` temporal con `<script>alert(1)</script>`, `<img onerror>` en title/summary/chips/fields/links | `200`; `<script>` crudo: 0 ocurrencias; `&lt;script&gt;alert(1)&lt;/script&gt;`: 2 (HTML + payload RSC escapado); `<img…>` crudo: 0 |
+| H1 | `documents.edge.test.ts` · `listDocuments` incluye slugs inválidos |
+| H2 | `schema.edge.test.ts` · acepta default derivado cuando select tiene options vacías |
+| H3 | `schema.edge.test.ts` · rechaza option con value `all` y valor de faceta `all`; `search.edge.test.ts` · valor real `all` como documentación del centinela |
+| M1 | `schema.edge.test.ts` · `__proto__` no declarada + ids/claves reservadas |
+| M2 | README raíz y `src/dossier/README.md` corregidos (sin test)
+| M3 | `documents.edge.test.ts` · directorio con nombre `.json` devuelve `not_found` |
+| B1 | `schema.edge.test.ts` · rechaza fechas imposibles |
+| B2 | `schema.edge.test.ts` · rechaza `options: []` en segmented y `all_label` en select |
+| B3 | `schema.edge.test.ts` · rechaza title solo con espacios |
+| B4 | `schema.edge.test.ts` · rechaza ids con espacios o # + acepta `E-01` |
+| B5 | `schema.edge.test.ts` · rechaza `http:alert(1)` sin host + normaliza espacios |
+| B6 | `browser.tsx` · mensaje según `items.length` (verificado por build y runtime) |
+| B7 | `themeProvider.tsx` · defaults por props; `useTheme.tsx` eliminado (verificado por typecheck/lint/build) |
+| B8 | `globals.css` · solo encabezados cortos (verificado por lint y diff de comentarios) |
 
-Temporales borrados y server detenido; `data/` quedó solo con `dossier-demo.json`.
+## Verificación de runtime
 
-Nota: al primer intento el documento temporal «inválido» tenía `generated_at: "2026-13-40"` y se renderizó como documento válido (misma causa del rojo de fechas imposibles).
+Se ejecuta con `bun run start` en `:3000`: `GET /` 200 con la lista de `data/`, `GET /d/dossier-demo`
+200 con 8 nodos `data-slot="card"`, `GET /d/no-existe` 404, y la edición de
+`data/dossier-demo.json` agregando `PRUEBA` al `meta.title` se ve al recargar sin reiniciar el
+server (luego se revierte con `git checkout -- data/dossier-demo.json`). Un JSON inválido en
+`data/` responde 200 con el panel de issues; un directorio `data/foo.json` ahora da 404
+(`not_found`) en vez de 500.
 
 ## Qué NO está cubierto
 
 - Renderizado de componentes React (`card.tsx`, `filters.tsx`, `browser.tsx`, `document.tsx`): no hay
   runner de DOM en fase 1; se verifica con `bun run build` y la prueba de runtime con `curl`.
-- Páginas de `src/app/` (`/`, `/d/[slug]`, 404): cubiertas solo por la verificación manual de runtime
-  de arriba, no por tests automatizados.
+- Páginas de `src/app/` (`/`, `/d/[slug]`, 404): cubiertas por la verificación manual de runtime,
+  no por tests automatizados.
 - Interacción real de filtros y búsqueda en el navegador: queda para QA exploratorio posterior.
-- Errores de `fs` distintos de `ENOENT`/`EISDIR` (permisos `EACCES`, `ENOTDIR` cuando `data/` es un
-  archivo, symlinks): `readDocument`/`listDocuments` los re-propagan; no se probaron.
+- `read_error` (permisos `EACCES` en `readFile`): la rama existe en `documents.ts`, pero no hay un
+  test automatizado que la dispare; `EISDIR` cubre el caso de error de `readFile` en el edge test.
 - Límites de tamaño del documento completo (500 fichas recomendadas), longitud de `meta.source`,
   `fields[].value` vacío o array vacío, `chips` vacío: sin regla en el schema, no testeados.
 - Unicode exótico en `normalizeText` (`ß`, `ø`, ligaduras) y orden de `localeCompare` en `facetOptions`
   con valores de distinta caja/acento.
 - Condición de carrera de edición de archivos mientras el server lee; encoding distinto de UTF-8.
-- `http:alert(1)` sin `//` y valores de faceta `"all"` se aceptan a nivel schema: documentados como
-  limitación, no como rojo.
