@@ -109,7 +109,6 @@ describe("schema.edge · fechas", () => {
   });
 
   test("rechaza fechas imposibles (2026-13-40, 2026-02-30, 2026-00-00)", () => {
-    // BUG schema.ts:3-5: isoDateSchema solo chequea regex /^\d{4}-\d{2}-\d{2}$/ y acepta meses/días imposibles
     const accepted: string[] = [];
     for (const generated_at of [
       "2026-13-40",
