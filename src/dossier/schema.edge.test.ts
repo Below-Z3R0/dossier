@@ -334,8 +334,8 @@ describe("schema.edge · facetas", () => {
     expect(documentSchema.safeParse(doc).success).toBe(true);
   });
 
-  test("acepta option con value 'all' (limitación: choca con el centinela sin filtro)", () => {
-    const doc = baseDocument({
+  test("rechaza option con value 'all' y valor de faceta 'all'", () => {
+    const withOptionAll = baseDocument({
       facets: [
         {
           id: "plan",
@@ -347,7 +347,20 @@ describe("schema.edge · facetas", () => {
       ],
       items: [{ id: "a", title: "A", facets: { plan: "all" } }],
     });
-    expect(documentSchema.safeParse(doc).success).toBe(true);
+    const withItemAll = baseDocument({
+      facets: [
+        {
+          id: "plan",
+          label: "Plan",
+          kind: "segmented",
+          options: [{ value: "D", label: "Desarrollo" }],
+          default: "all",
+        },
+      ],
+      items: [{ id: "a", title: "A", facets: { plan: "all" } }],
+    });
+    expect(documentSchema.safeParse(withOptionAll).success).toBe(false);
+    expect(documentSchema.safeParse(withItemAll).success).toBe(false);
   });
 
   test("rechaza valor de item fuera de opciones y acepta valor derivado con options vacías", () => {

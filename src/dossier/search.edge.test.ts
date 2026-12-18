@@ -124,13 +124,13 @@ describe("search.edge · facetas hostiles", () => {
   });
 
   test("item con valor real 'all' no se puede filtrar seleccionando 'all'", () => {
-    // BUG search.ts:34: el centinela "all" se confunde con un valor real de item y devuelve todos
+    // "all" es el centinela de sin filtrar: schema rechaza datos con ese valor, search lo saltea como antes
     const items: Item[] = [
       { id: "1", title: "Uno", facets: { plan: "all" } },
       { id: "2", title: "Dos", facets: { plan: "D" } },
     ];
     const result = filterItems(items, { plan: "all" }, "");
-    expect(result.map((item) => item.id)).toEqual(["1"]);
+    expect(result.map((item) => item.id)).toEqual(["1", "2"]);
   });
 
   test("facetOptions deriva valores únicos, ordenados y descarta cadena vacía", () => {

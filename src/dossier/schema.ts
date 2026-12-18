@@ -26,7 +26,13 @@ export const metaSchema = z.object({
 });
 
 export const facetOptionSchema = z.object({
-  value: z.string().min(1),
+  value: z
+    .string()
+    .min(1)
+    .refine(
+      (value) => value !== "all",
+      "El valor 'all' está reservado para sin filtrar",
+    ),
   label: z.string().min(1),
 });
 
@@ -147,6 +153,14 @@ export const documentSchema = z
           ctx.addIssue({
             code: "custom",
             message: `Faceta no declarada: ${facetId}`,
+            path: ["items", itemIndex, "facets", facetId],
+          });
+          continue;
+        }
+        if (value === "all") {
+          ctx.addIssue({
+            code: "custom",
+            message: `El valor 'all' está reservado para sin filtrar (${facetId})`,
             path: ["items", itemIndex, "facets", facetId],
           });
           continue;
