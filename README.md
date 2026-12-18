@@ -1,10 +1,11 @@
 # Dossier
 
-El agente escribe un JSON; la app lo muestra. Un visor de documentos hecho con React y Next.js
-sobre archivos JSON: cambiar el dato es cambiar el archivo, y la página se actualiza al recargar.
+Un visor de documentos hecho con React y Next.js sobre archivos JSON: el agente escribe un JSON,
+la app lo muestra. Cambiar el dato es cambiar el archivo, y la página se actualiza al recargar.
 
-> **Estado:** especificación `dossier.v1` cerrada y ejemplo completo. El código (componentes, app
-> y carga de datos) arranca en la próxima iteración. **No hay implementación todavía.**
+> **Estado:** fase 1 completa. La app corre con Bun, lista los documentos de `data/` en `/`,
+> renderiza cada uno en `/d/<slug>` y valida contra `dossier.v1` con Zod. `bun run lint`,
+> `bun run typecheck`, `bun run test` y `bun run build` salen en 0.
 
 ## Cómo funciona
 
@@ -13,11 +14,13 @@ data/<slug>.json  →  app Next.js (lee el archivo en el servidor en cada reques
 ```
 
 1. El agente escribe o actualiza `data/<slug>.json` (validado contra `dossier.v1`).
-2. `bun run dev` (o `bun run build && bun run start`) sirve la app en `localhost:3000`.
-3. El documento se ve en `/d/<slug>`: encabezado, filtros, búsqueda y fichas. Si se cambia el JSON,
-   al recargar ya está lo nuevo: **no hay paso de build por documento**.
-4. En Hermes Desktop se abre en el panel lateral (`desktop_preview` con la URL) y se conduce con
-   `drive_preview`.
+2. `bun install` y después `bun run dev` (o `bun run build && bun run start`) sirve la app en
+   `localhost:3000`.
+3. `/` lista los documentos: título, subtítulo, cantidad de fichas y fecha; los JSON inválidos
+   aparecen con su error.
+4. `/d/<slug>` muestra encabezado, filtros, búsqueda y fichas. Si se cambia el JSON, al recargar
+   ya está lo nuevo: **no hay paso de build por documento**. Un slug inválido o inexistente da 404;
+   un JSON que existe pero no valida muestra un panel con los errores de Zod.
 
 Es el mismo gesto que cambiarle el contenido a un portfolio: los datos viven en archivos, la
 presentación es fija y reutilizable.
@@ -30,10 +33,19 @@ fichas (`items`).
 ```json
 {
   "schema": "dossier.v1",
-  "meta": { "title": "Tres opciones", "lang": "es", "generated_at": "2026-11-30" },
+  "meta": {
+    "title": "Tres opciones",
+    "lang": "es",
+    "generated_at": "2026-11-30"
+  },
   "facets": [
-    { "id": "fit", "label": "Encaje", "kind": "select", "default": "all",
-      "options": [{ "value": "alto", "label": "Alto" }] }
+    {
+      "id": "fit",
+      "label": "Encaje",
+      "kind": "select",
+      "default": "all",
+      "options": [{ "value": "alto", "label": "Alto" }]
+    }
   ],
   "search": { "enabled": true, "placeholder": "Buscar…" },
   "items": [
@@ -56,53 +68,80 @@ fichas (`items`).
 
 La especificación completa —reglas de filtrado, tonos, límites y versionado— está en
 [`docs/schema.md`](docs/schema.md). El ejemplo con todas las secciones:
-[`examples/dossier-demo.json`](examples/dossier-demo.json).
+[`examples/dossier-demo.json`](examples/dossier-demo.json), copiado a `data/dossier-demo.json`.
 
 ## Arquitectura
 
 ```
-src/dossier/            componentes React (sin lógica de negocio)
-  document.tsx          encabezado, barra de filtros, lista, estado vacío, pie
-  card.tsx              badges, chips, campos, lista, avisos, enlaces
-  filters.tsx           facetas segmentadas/select + búsqueda
-  schema.ts             validación con Zod
-src/app/                Next.js 16 (App Router)
-  page.tsx              índice: lista los documentos de data/
-  d/[slug]/page.tsx     lee data/<slug>.json en el servidor y lo renderiza
-data/                   documentos fuente (un JSON por documento)
-examples/               ejemplo de referencia
+data/                     documentos fuente (un JSON por documento)
+examples/                 ejemplo de referencia
+src/app/                  Next.js 16 (App Router)
+  layout.tsx              tema (4 paletas + system), anti-FOUC, metadata
+  page.tsx                índice: lista los documentos de data/
+  d/[slug]/page.tsx       lee data/<slug>.json en cada request, valida y renderiza
+  not-found.tsx           404 con link al índice
+  error.tsx               límite de error de cliente
+  globals.css             tokens de Tailwind v4 y las 4 paletas
+src/dossier/              componentes puros y lógica (sin imports de Next)
+  schema.ts               validación Zod de dossier.v1
+  search.ts               normalización, filtrado por facetas y búsqueda
+  tones.ts                clases de tono neutral/good/warn/bad
+  document.tsx            encabezado, browser y pie
+  browser.tsx             único islote cliente: estado de filtros y useMemo
+  filters.tsx             controles nativos (botones aria-pressed, select, input search)
+  card.tsx                ficha completa
+src/lib/
+  documents.ts            readDocument/listDocuments con fs y slugs seguros
+src/components/hooks/     themeProvider y useTheme (next-themes)
 ```
 
 - **Componentes sin lógica de negocio.** Reciben el documento validado y lo dibujan; filtrar es una
-  igualdad `item.facets[id] === valor` combinada con búsqueda de texto.
+  igualdad `item.facets[id] === valor` combinada con búsqueda de texto, en AND entre facetas.
 - **El servidor lee el archivo, no una base.** `d/[slug]/page.tsx` lee `data/<slug>.json` con `fs`
-  en cada request (`dynamic = 'force-dynamic'`): no hace falta recompilar ni reiniciar para ver un
-  JSON nuevo. En desarrollo además hay recarga en caliente.
+  en cada request (`dynamic = 'force-dynamic'`, `revalidate = 0`): no hace falta recompilar ni
+  reiniciar para ver un JSON nuevo. En desarrollo además hay recarga en caliente.
 - **Validación en el borde.** `schema.ts` valida con Zod antes de renderizar; un JSON inválido
-  muestra el error, no una pantalla rota.
-- **Next.js para todo.** Bun, Biome, Tailwind v4 con tokens, Zod, Motion. Sin base de datos, sin
-  autenticación, sin Vite.
+  muestra el error con sus issues, no una pantalla rota. El slug se valida contra
+  `/^[a-z0-9-]+$/` antes de tocar el sistema de archivos.
+- **Los datos no llevan HTML.** Todo string se renderiza como texto de React; sin
+  `dangerouslySetInnerHTML` ni `innerHTML`.
 
 ## Stack
 
-React 19 · Next.js 16 (App Router) · TypeScript · Tailwind v4 · Zod · Motion · Bun · Biome.
+React 19 · Next.js 16 (App Router + Turbopack) · TypeScript · Tailwind v4 · Zod · next-themes ·
+Bun · Biome. Sin base de datos, sin autenticación ni servicios externos.
+
+## Comandos
+
+```bash
+bun install
+bun run dev          # Next en http://localhost:3000
+bun run build        # build de producción
+bun run start        # sirve el build en http://localhost:3000
+bun run lint         # Biome check
+bun run typecheck    # tsc --noEmit
+bun run test         # bun test
+```
 
 ## Por qué no un HTML exportado
 
 Un archivo autocontenido obliga a un paso de build por documento y a mantener un segundo pipeline
 solo para eso. Acá el documento **ya** es el dato: se cambia el JSON, se recarga y listo. El mismo
-repo sigue siendo desplegable como sitio estático si hiciera falta (`next build`), pero no es el
-camino de uso.
+repo sigue siendo desplegable con `next build` si hiciera falta, pero no es el camino de uso.
 
 ## Roadmap
 
 | Fase | Qué entrega |
 |---|---|
 | 0 · contrato | `docs/schema.md` + `examples/dossier-demo.json` — **hecho** |
-| 1 · renderer | `src/dossier/*`, `/d/[slug]` leyendo `data/`, validación con Zod |
-| 2 · índice y carga | `/` lista los documentos; `data/` con el ejemplo; `bun run check` valida todos los JSON |
+| 1 · renderer | `src/dossier/*`, `/d/[slug]` leyendo `data/`, validación con Zod — **hecho** |
+| 2 · índice y carga | `bun run check` valida todos los JSON y sale con código 1 si alguno falla |
 | 3 · caso real | migrar un dossier existente al esquema y comparar |
 | 4 · layouts | `table` y `timeline` como campos opcionales nuevos (sin romper v1) |
+
+## Otros proyectos
+
+Más trabajo en [el portfolio](https://github.com/Below-Z3R0).
 
 ## Licencia
 
