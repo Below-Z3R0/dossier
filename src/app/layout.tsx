@@ -26,22 +26,22 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: ANTI_FOUC_SCRIPT }} />
       </head>
-      <body className="min-h-full text-[18px] leading-[145%] tracking-[0.18px] text-foreground bg-background font-display">
-        <ThemeProvider
-          attribute="class"
-          defaultTheme="system"
-          enableSystem
-          themes={["light", "dark", "rosepine-dark", "rosepine-light"]}
-          disableTransitionOnChange
-        >
+      <ThemeProvider
+        attribute="class"
+        defaultTheme="system"
+        enableSystem
+        themes={["light", "dark", "rosepine-dark", "rosepine-light"]}
+        disableTransitionOnChange
+      >
+        <body className="min-h-full text-[18px] leading-[145%] tracking-[0.18px] text-foreground bg-background font-display">
           <LazyMotion features={domAnimation} strict>
             <div className="mx-auto flex max-w-4xl justify-end px-4 pt-4">
               <ThemeSwitcher />
             </div>
             {children}
           </LazyMotion>
-        </ThemeProvider>
-      </body>
+        </body>
+      </ThemeProvider>
     </html>
   );
 }

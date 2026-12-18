@@ -97,7 +97,7 @@ import { DocumentSkeleton } from "@/components/skeletons/skeletonindex";
 | `skeletons/SkeletonPulse.tsx` | 11 | Bloque pulsante base con `bg-muted` y `animate-pulse` | `SkeletonPulse`, `SkeletonPulseProps` | — |
 | `skeletons/HomePageSkeleton.tsx` | 29 | Skeleton de la home (encabezado + 3 tarjetas) | `HomePageSkeleton` | `skeletons/SkeletonPulse` |
 | `skeletons/DocumentSkeleton.tsx` | 39 | Skeleton del documento (encabezado + filtros + 3 fichas) | `DocumentSkeleton` | `skeletons/SkeletonPulse` |
-| `README.md` | 155 | Este documento | — | — |
+| `README.md` | 156 | Este documento | — | — |
 
 Fuera del módulo, los consumidores son `src/app/layout.tsx` (layout con `ThemeProvider` y
 `LazyMotion`), `src/app/loading.tsx` y `src/app/(dossier)/d/[slug]/loading.tsx`.
@@ -114,12 +114,13 @@ Fuera del módulo, los consumidores son `src/app/layout.tsx` (layout con `ThemeP
 - **Costo:** hoy el único consumidor de `motion/react` es el propio layout; las primitivas se
   agregarán cuando un componente las necesite.
 
-### Anti-FOUC inline en `<head>` y `ThemeProvider` padre directo de `<body>`
+### Anti-FOUC inline en `<head>` y `ThemeProvider` envolviendo a `<body>`
 
 - **Por qué:** el script aplica la clase de paleta antes del primer pintado sin pedir un chunk extra
   (`next/script` con `beforeInteractive` agrega un script externo y un provider intermedio); con
-  `ThemeProvider` como hijo directo de `<body>` (y `LazyMotion` dentro) no hay `<div>` extra
-  rompiendo el layout ni providers apilados que Turbopack rechaza.
+  `ThemeProvider` como padre directo de `<body>` (envuelve a `<body>`, sin `<div>` ni providers
+  apilados entre medio) y `LazyMotion` dentro de `body` no hay `<div>` extra rompiendo el layout ni
+  providers apilados que Turbopack rechaza.
 - **Alternativa descartada:** `<Script strategy="beforeInteractive">` y un `<div>` envolvente como en
   el layout previo a R2.
 - **Costo:** el script usa `dangerouslySetInnerHTML`; la regla `noDangerouslySetInnerHtml` de Biome
