@@ -1,1 +1,3 @@
-export type ThemeSwitcherProps = Record<string, never>;
+export type ThemeSwitcherProps = {
+  className?: string;
+};

@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { THEMES, useTheme } from "../hooks/useTheme";
+import type { ThemeSwitcherProps } from "../types";
 
-export function ThemeSwitcher() {
+export function ThemeSwitcher({ className }: ThemeSwitcherProps) {
   const { theme, setTheme, mounted } = useTheme();
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="relative">
+    <div className={className ? `relative ${className}` : "relative"}>
       <button
         type="button"
         aria-label="Cambiar paleta"
