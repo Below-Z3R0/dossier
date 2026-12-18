@@ -1,36 +1,26 @@
 # Dossier
 
-Un JSON entra; un documento HTML autocontenido sale. Componentes React reutilizables, filtros
-declarados en los datos y un único archivo que se abre en cualquier navegador sin servidor.
+El agente escribe un JSON; la app lo muestra. Un visor de documentos hecho con React y Next.js
+sobre archivos JSON: cambiar el dato es cambiar el archivo, y la página se actualiza al recargar.
 
-> **Estado:** especificación `dossier.v1` cerrada y ejemplo completo. El código (renderer, app
-> Next.js y export) arranca en la próxima iteración. **No hay implementación todavía**: lo que ves
-> acá es el contrato y el plan.
+> **Estado:** especificación `dossier.v1` cerrada y ejemplo completo. El código (componentes, app
+> y carga de datos) arranca en la próxima iteración. **No hay implementación todavía.**
 
-## El problema
-
-Cuando un agente tiene que presentar información larga (una comparación, un relevamiento, una
-auditoría) termina escribiendo un HTML nuevo cada vez: CSS, filtros, tarjetas y búsqueda
-reimplementados con plantillas de strings. El resultado funciona una vez y no se puede reutilizar
-ni validar.
-
-Dossier separa las dos cosas:
-
-- **datos** → un JSON validado contra un esquema (`dossier.v1`);
-- **presentación** → componentes React que ya saben mostrar cualquier documento.
-
-## Cómo se usa
+## Cómo funciona
 
 ```
-documento.json  →  bun run export documento  →  out/documento.html
+data/<slug>.json  →  app Next.js (lee el archivo en el servidor en cada request)  →  /d/<slug>
 ```
 
-El HTML resultante lleva el JSON, el JavaScript y el CSS **embebidos**: se abre con doble clic, se
-comparte como archivo, se archiva sin servidor y funciona sin conexión. En Hermes Desktop se abre
-además en el panel lateral, y en el chat se puede incrustar con `::preview{file="…"}`.
+1. El agente escribe o actualiza `data/<slug>.json` (validado contra `dossier.v1`).
+2. `bun run dev` (o `bun run build && bun run start`) sirve la app en `localhost:3000`.
+3. El documento se ve en `/d/<slug>`: encabezado, filtros, búsqueda y fichas. Si se cambia el JSON,
+   al recargar ya está lo nuevo: **no hay paso de build por documento**.
+4. En Hermes Desktop se abre en el panel lateral (`desktop_preview` con la URL) y se conduce con
+   `drive_preview`.
 
-En desarrollo hay una app Next.js que lee `data/*.json` con recarga en caliente; el export usa los
-mismos componentes.
+Es el mismo gesto que cambiarle el contenido a un portfolio: los datos viven en archivos, la
+presentación es fija y reutilizable.
 
 ## El esquema
 
@@ -71,44 +61,48 @@ La especificación completa —reglas de filtrado, tonos, límites y versionado�
 ## Arquitectura
 
 ```
-src/dossier/            componentes React puros (sin imports de Next)
+src/dossier/            componentes React (sin lógica de negocio)
   document.tsx          encabezado, barra de filtros, lista, estado vacío, pie
   card.tsx              badges, chips, campos, lista, avisos, enlaces
   filters.tsx           facetas segmentadas/select + búsqueda
   schema.ts             validación con Zod
-src/app/                Next.js 16 (App Router) para iterar con HMR
-scripts/export.ts       bun build + Tailwind CLI → un solo HTML
-data/                   documentos JSON
-out/                    HTML exportado (no se versiona)
+src/app/                Next.js 16 (App Router)
+  page.tsx              índice: lista los documentos de data/
+  d/[slug]/page.tsx     lee data/<slug>.json en el servidor y lo renderiza
+data/                   documentos fuente (un JSON por documento)
+examples/               ejemplo de referencia
 ```
 
 - **Componentes sin lógica de negocio.** Reciben el documento validado y lo dibujan; filtrar es una
   igualdad `item.facets[id] === valor` combinada con búsqueda de texto.
-- **Next.js para el taller.** Mismo stack del template: Bun, Biome, Tailwind v4 con tokens, Zod,
-  Motion. Sin base de datos, sin autenticación.
-- **Export sin bundler externo.** `bun build` (incluido en Bun) compila los componentes; los
-  estilos se generan con `@tailwindcss/cli`. No hay Vite ni Webpack.
-- **Sin red.** El documento no hace `fetch`, no carga fuentes ni imágenes externas.
+- **El servidor lee el archivo, no una base.** `d/[slug]/page.tsx` lee `data/<slug>.json` con `fs`
+  en cada request (`dynamic = 'force-dynamic'`): no hace falta recompilar ni reiniciar para ver un
+  JSON nuevo. En desarrollo además hay recarga en caliente.
+- **Validación en el borde.** `schema.ts` valida con Zod antes de renderizar; un JSON inválido
+  muestra el error, no una pantalla rota.
+- **Next.js para todo.** Bun, Biome, Tailwind v4 con tokens, Zod, Motion. Sin base de datos, sin
+  autenticación, sin Vite.
 
-## Por qué un archivo único
+## Stack
 
-Un documento tiene que sobrevivir a la sesión que lo generó. Un `localhost` sirve para desarrollar,
-pero no se guarda ni se comparte; un HTML autocontenido sí. Y como el JSON vive dentro del archivo,
-el documento se puede volver a inspeccionar o re-exportar más tarde.
+React 19 · Next.js 16 (App Router) · TypeScript · Tailwind v4 · Zod · Motion · Bun · Biome.
+
+## Por qué no un HTML exportado
+
+Un archivo autocontenido obliga a un paso de build por documento y a mantener un segundo pipeline
+solo para eso. Acá el documento **ya** es el dato: se cambia el JSON, se recarga y listo. El mismo
+repo sigue siendo desplegable como sitio estático si hiciera falta (`next build`), pero no es el
+camino de uso.
 
 ## Roadmap
 
 | Fase | Qué entrega |
 |---|---|
 | 0 · contrato | `docs/schema.md` + `examples/dossier-demo.json` — **hecho** |
-| 1 · renderer | `src/dossier/*`, app Next.js que lee `data/`, validación con Zod |
-| 2 · export | `bun run export`, CSS embebido, salida verificada con el ejemplo |
-| 3 · esquema en la vida real | migrar un dossier existente y comparar con el HTML anterior |
+| 1 · renderer | `src/dossier/*`, `/d/[slug]` leyendo `data/`, validación con Zod |
+| 2 · índice y carga | `/` lista los documentos; `data/` con el ejemplo; `bun run check` valida todos los JSON |
+| 3 · caso real | migrar un dossier existente al esquema y comparar |
 | 4 · layouts | `table` y `timeline` como campos opcionales nuevos (sin romper v1) |
-
-## Stack
-
-React 19 · Next.js 16 (App Router) · TypeScript · Tailwind v4 · Zod · Motion · Bun · Biome.
 
 ## Licencia
 
