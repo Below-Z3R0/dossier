@@ -30,7 +30,9 @@ acceso a disco vive en `src/lib/documents.ts`.
 
 ### Render de documento
 
-- **Entrada:** `document: DocumentData` (salida de `documentSchema` en `dossier/schema.ts`).
+- **Entrada:** `document: DocumentData` (salida de `documentSchema` en `dossier/schema.ts`) y
+  `backHref?: string` opcional; si viene, dibuja «← Volver a dossiers» como ancla HTML al inicio
+  del header (sin imports de Next).
 - **Salida:** JSX con header, `DossierBrowser` y footer opcional.
 - **Errores:** ninguno; el documento ya viene validado.
 
@@ -56,13 +58,14 @@ import { DossierDocument } from "@/dossier/document";
 import type { DocumentData } from "@/dossier/schema";
 
 export function Pagina({ document }: { document: DocumentData }) {
-  return <DossierDocument document={document} />;
+  return <DossierDocument document={document} backHref="/" />;
 }
 ```
 
 - `DossierDocument` y `Card` son Server Components puros (sin `"use client"`). `DossierBrowser` es
   el único islote con estado; `filters.tsx` también declara `"use client"` para los controles
-  nativos, sin estado propio.
+  nativos, sin estado propio. `backHref` es opcional: sin él no hay link de vuelta, y el valor lo
+  decide quien monta el componente (`/d/[slug]` pasa `"/"`).
 - `documentSchema.safeParse(unknown)` valida y devuelve `DocumentData` o los issues de Zod. La
   invocación en producción está en `readDocument` (`src/lib/documents.ts`), que devuelve uniones
   discriminadas con `error: "invalid_slug" | "not_found" | "invalid_json" | "invalid_document" |
@@ -82,15 +85,15 @@ export function Pagina({ document }: { document: DocumentData }) {
 | `card.tsx` | 130 | Dibuja una ficha completa con badges, chips, campos, lista, avisos y links | `Card` | `schema`, `tones` |
 | `filters.tsx` | 121 | Barra de filtros y búsqueda con controles nativos (`use client`) | `FilterBar` | `schema` |
 | `browser.tsx` | 64 | Islote con estado de filtros, `useMemo` y estados vacíos | `DossierBrowser` | `card`, `filters`, `schema`, `search` |
-| `document.tsx` | 49 | Encabezado, browser y pie del documento | `DossierDocument` | `browser`, `schema` |
+| `document.tsx` | 63 | Encabezado (con `backHref` opcional), browser y pie del documento | `DossierDocument` | `browser`, `schema` |
 | `schema.test.ts` | 102 | Casos válidos e inválidos del schema | tests | `schema` |
 | `schema.edge.test.ts` | 568 | Límites, fechas, ids, facetas, claves reservadas, enlaces y tipos | tests | `schema` |
 | `search.test.ts` | 120 | Filtrado AND/all/acentos, búsqueda y opciones derivadas | tests | `search` |
 | `search.edge.test.ts` | 180 | Normalización Unicode, query hostil, facetas hostiles y `facetOptions` | tests | `search` |
 
-Fuera del módulo pero de este flujo: `src/lib/documents.ts` (133 líneas) expone `readDocument`,
-`listDocuments` y `SLUG_PATTERN`; sus tests son `documents.test.ts` (100) y
-`documents.edge.test.ts` (241).
+Fuera del módulo pero de este flujo: `src/lib/documents.ts` (140 líneas) expone `readDocument`,
+`listDocuments` y `SLUG_PATTERN`; `src/lib/check.ts` (50 líneas) expone `checkDataDir`. Ese módulo
+tiene su propia doc en `src/lib/README.md`, con tests y bugs.
 
 ## Decisiones
 

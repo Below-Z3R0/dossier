@@ -32,6 +32,18 @@ bun test
 | `documents.test.ts` · `listDocuments` | Orden y estado de cada archivo | 3 JSON en tmp | orden alfabético, 1 ok y 2 con error |
 | `documents.test.ts` · directorio inexistente | `ENOENT` en `readdir` | ruta ausente | `[]` |
 
+### `src/lib/check.test.ts`
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| JSON válido reporta total, valid y documento | Reporte feliz | `ok.json` con 2 fichas | `total: 1`, `valid: 1`, `failures: []`, `documents: [{ file: "ok.json", title, items: 2 }]` |
+| JSON roto da `invalid_json` con el archivo | Parseo en reporte | `roto.json` inválido | failure `invalid_json` con archivo y mensaje |
+| Documento que no valida da `invalid_document` con issues | Path y mensaje de Zod | `schema: "dossier.v2"` + meta sin `lang` | issues con `path` y `message`; incluye `schema` y `meta.lang` |
+| Nombre de archivo inválido da `invalid_slug` | Nombre con mayúscula | `Roto.json` con contenido válido | failure `invalid_slug` con mensaje de minúsculas |
+| Directorio inexistente o vacío | Sin documentos | ruta ausente y dir vacío | `{ total: 0, valid: 0, documents: [], failures: [] }` |
+| Un fallo no impide reportar los demás | Mezcla + `.txt` ignorado | `a-ok.json`, `b-roto.json`, `Malo.json`, `notas.txt` | `total: 3`, `valid: 1`, fallas en orden por slug |
+| Directorio compartido | Válidos y fallas juntos | 4 archivos del `beforeAll` | `total: 4`, `valid: 1`, 3 fallas |
+
 ## Casos de borde
 
 ### `src/dossier/schema.edge.test.ts`
@@ -122,17 +134,19 @@ bun test
 | B4 | `schema.edge.test.ts` · rechaza ids con espacios o # + acepta `E-01` |
 | B5 | `schema.edge.test.ts` · rechaza `http:alert(1)` sin host + normaliza espacios |
 | B6 | `browser.tsx` · mensaje según `items.length` (verificado por build y runtime) |
-| B7 | `themeProvider.tsx` · defaults por props; `useTheme.tsx` eliminado (verificado por typecheck/lint/build) |
+| B7 | `themeProvider.tsx` · defaults por props; en fase 2 `useTheme.tsx` se restauró curado (`THEMES` en español) y `ThemeSwitcher.tsx` lo consume (verificado por typecheck/lint/build y runtime) |
 | B8 | `globals.css` · solo encabezados cortos (verificado por lint y diff de comentarios) |
 
 ## Verificación de runtime
 
-Se ejecuta con `bun run start` en `:3000`: `GET /` 200 con la lista de `data/`, `GET /d/dossier-demo`
-200 con 8 nodos `data-slot="card"`, `GET /d/no-existe` 404, y la edición de
-`data/dossier-demo.json` agregando `PRUEBA` al `meta.title` se ve al recargar sin reiniciar el
-server (luego se revierte con `git checkout -- data/dossier-demo.json`). Un JSON inválido en
-`data/` responde 200 con el panel de issues; un directorio `data/foo.json` ahora da 404
-(`not_found`) en vez de 500.
+Se ejecuta con `bun run start` en `:3000`: `GET /` 200 con la lista de `data/` y el botón «Cambiar
+paleta» en la barra, `GET /d/dossier-demo` 200 con 8 nodos `data-slot="card"` y el link «← Volver a
+dossiers» con `href="/"`, `GET /d/no-existe` 404, y la edición de `data/dossier-demo.json` agregando
+`PRUEBA` al `meta.title` se ve al recargar sin reiniciar el server (luego se revierte con
+`git checkout -- data/dossier-demo.json`). Un JSON inválido en `data/` responde 200 con el panel de
+issues y su link de vuelta; un directorio `data/foo.json` ahora da 404 (`not_found`) en vez de 500.
+El cambio de paleta en el navegador (los 4 botones con `aria-pressed` y el `localStorage`) no tiene
+test automatizado: se prueba a mano en el panel de Hermes.
 
 ## Qué NO está cubierto
 
@@ -140,6 +154,9 @@ server (luego se revierte con `git checkout -- data/dossier-demo.json`). Un JSON
   runner de DOM en fase 1; se verifica con `bun run build` y la prueba de runtime con `curl`.
 - Páginas de `src/app/` (`/`, `/d/[slug]`, 404): cubiertas por la verificación manual de runtime,
   no por tests automatizados.
+- Selector de paleta (`ThemeSwitcher.tsx`, `useTheme.tsx`): el SSR del botón se verifica con
+  `curl`, pero la apertura del menú, el clic en cada paleta y la persistencia en `localStorage` no
+  tienen test automatizado (no hay runner de DOM).
 - Interacción real de filtros y búsqueda en el navegador: queda para QA exploratorio posterior.
 - `read_error` (permisos `EACCES` en `readFile`): la rama existe en `documents.ts`, pero no hay un
   test automatizado que la dispare; `EISDIR` cubre el caso de error de `readFile` en el edge test.
