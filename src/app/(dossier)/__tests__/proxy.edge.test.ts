@@ -34,7 +34,6 @@ describe("proxy · /d/:path*", () => {
   });
 
   test("URI malformado en /d/%E0%A4%A no lanza", () => {
-    // BUG src/proxy.ts:12: decodeURIComponent lanza URIError y el runtime responde 500
     expect(() => call("/d/%E0%A4%A")).not.toThrow();
   });
 });
