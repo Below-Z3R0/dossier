@@ -224,7 +224,9 @@ docs/
 - **Carga y movimiento.** `loading.tsx` en la raíz y en `d/[slug]` muestran skeletons sin `<main>`
   duplicado; el layout envuelve barra y páginas en `LazyMotion features={domAnimation} strict` para
   animar más adelante con `m`. Como `loading.tsx` abre el stream con status 200, `src/proxy.ts`
-  resuelve el 404 de `/d/<slug>` antes del render con `documentsService.has(slug)`.
+  resuelve el 404 de `/d/<slug>` antes del render con `documentsService.has(slug)`. Si el archivo
+  desaparece entre ese chequeo y la lectura de la página (carrera mínima), la UI muestra el 404 con
+  HTTP 200 (soft-404 conocido, aceptado y documentado).
 
 ## Stack
 

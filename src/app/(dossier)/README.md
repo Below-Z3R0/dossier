@@ -80,10 +80,10 @@ queden del lado del servidor sin tocar disco en los componentes. `docs/schema.md
 - **Errores:** los componentes no fallan; el documento ya viene validado. Un slug inválido o
   inexistente da 404 real: `src/proxy.ts` (matcher `/d/:path*`) consulta `documentsService.has(slug)`
   antes de renderizar y reescribe a `/__no-encontrado`, la ruta reservada de
-  `src/app/__no-encontrado/page.tsx` que llama a `notFound()`; si el archivo desaparece entre proxy y
-  lectura, `d/[slug]/page.tsx` llama a `notFound()` y responde con el piso de 404 (status 200
-  streameado porque `loading.tsx` ya abrió el shell). El resto de los errores delega en
-  `DocumentError`.
+  `src/app/__no-encontrado/page.tsx` que llama a `notFound()`; si el archivo desaparece entre el
+  chequeo del proxy y la lectura de la página (carrera mínima), la UI muestra el 404 con **HTTP
+  200** porque `loading.tsx` ya abrió el stream (soft-404 documentado, H-M2 en `bugs.md`). El resto
+  de los errores delega en `DocumentError`.
 
 ### Filtrado y búsqueda
 
