@@ -5,6 +5,7 @@ import type {
   DocumentRepository,
   RawReadResult,
 } from "@/app/(dossier)/ports/document-repository";
+import { isValidSlug } from "@/utilities/slug";
 
 function errorCode(error: unknown): string | undefined {
   if (
@@ -50,10 +51,12 @@ export class FileDocumentRepository implements DocumentRepository {
   }
 
   exists(slug: string): boolean {
+    if (!isValidSlug(slug)) return false;
     return isRegularFile(this.filePath(slug));
   }
 
   async readRaw(slug: string): Promise<RawReadResult> {
+    if (!isValidSlug(slug)) return { ok: false, error: "not_found" };
     const filePath = this.filePath(slug);
     if (!isRegularFile(filePath)) {
       return { ok: false, error: "not_found" };

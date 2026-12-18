@@ -298,24 +298,35 @@ describe("documents.edge · exists, has y listSlugs con nombres raros", () => {
     expect(slugs).not.toContain("notas");
   });
 
-  test("exists coincide con los archivos reales .json y no con .JSON ni directorios", () => {
-    for (const slug of ["valido", "Mayus", "a.b", "con_underscore", "roto"]) {
+  test("exists solo acepta slugs válidos con archivo real .json; inválidos, .JSON y dirs dan false", () => {
+    for (const slug of ["valido", "roto"]) {
       expect(weirdRepo.exists(slug)).toBe(true);
     }
-    for (const slug of ["raro", "sub", "notas", "no-existe"]) {
+    for (const slug of [
+      "Mayus",
+      "a.b",
+      "con_underscore",
+      "raro",
+      "sub",
+      "notas",
+      "no-existe",
+    ]) {
       expect(weirdRepo.exists(slug)).toBe(false);
     }
   });
 
-  test("exists('') da true si existe data/.json; has('') lo bloquea por isValidSlug", () => {
+  test("exists('') es false aunque exista data/.json: el adapter valida el slug", () => {
     const service = createDocumentsService(weirdRepo);
-    expect(weirdRepo.exists("")).toBe(true);
+    expect(weirdRepo.exists("")).toBe(false);
     expect(service.has("")).toBe(false);
   });
 
-  test("exists('../fuera') escapa del dataDir en el puerto; has('../fuera') lo bloquea", () => {
-    // NOTA FileDocumentRepository.ts:42: exists() no valida el slug y path.join sale del dataDir; el servicio.filtra con isValidSlug antes de llamarlo
-    expect(weirdRepo.exists("../fuera")).toBe(true);
+  test("exists('../fuera') es false: el adapter no sale del dataDir", async () => {
+    expect(weirdRepo.exists("../fuera")).toBe(false);
+    expect(await weirdRepo.readRaw("../fuera")).toEqual({
+      ok: false,
+      error: "not_found",
+    });
     const service = createDocumentsService(weirdRepo);
     expect(service.has("../fuera")).toBe(false);
   });
