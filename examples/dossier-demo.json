@@ -1,0 +1,306 @@
+{
+  "schema": "dossier.v1",
+  "meta": {
+    "title": "Dossier de ejemplo — ronda de candidatas",
+    "subtitle": "8 fichas ficticias · 2 subrondas · una pendiente de revisión",
+    "description": "Documento de demostración del esquema dossier.v1: muestra todos los campos de una ficha (badges, chips, campos, lista, avisos y enlaces) y los tres tipos de filtro. Los nombres, plataformas y cifras son inventados.",
+    "lang": "es",
+    "generated_at": "2026-11-30",
+    "source": "Datos ficticios",
+    "demo": true
+  },
+  "facets": [
+    {
+      "id": "plan",
+      "label": "Plan",
+      "kind": "segmented",
+      "default": "all",
+      "all_label": "Sin F",
+      "options": [
+        { "value": "D", "label": "Desarrollo" },
+        { "value": "T", "label": "Soporte" },
+        { "value": "P", "label": "Pasantías" },
+        { "value": "B", "label": "Plan B" }
+      ]
+    },
+    {
+      "id": "platform",
+      "label": "Plataforma",
+      "kind": "select",
+      "default": "all",
+      "options": [
+        { "value": "bolsa-andes", "label": "Bolsa Andes" },
+        { "value": "remoto-sur", "label": "Remoto Sur" },
+        { "value": "pampa-jobs", "label": "Pampa Jobs" }
+      ]
+    },
+    {
+      "id": "fit",
+      "label": "Encaje",
+      "kind": "select",
+      "default": "all",
+      "options": [
+        { "value": "alto", "label": "Alto" },
+        { "value": "medio", "label": "Medio" },
+        { "value": "bajo", "label": "Bajo" }
+      ]
+    }
+  ],
+  "search": {
+    "enabled": true,
+    "placeholder": "Buscar por puesto, empresa o requisito…"
+  },
+  "items": [
+    {
+      "id": "E-01",
+      "title": "Desarrollador Web Full Stack (React / Node)",
+      "subtitle": "Estudio Alerce · remoto · Latinoamérica",
+      "badges": [
+        { "text": "alto", "tone": "good" },
+        { "text": "remoto", "tone": "neutral" }
+      ],
+      "chips": ["D — Desarrollo", "Bolsa Andes", "verificado hace 3 días"],
+      "facets": { "plan": "D", "platform": "bolsa-andes", "fit": "alto" },
+      "summary": "Equipo de producto de 9 personas, entregas semanales y revisión de código obligatoria. Buscan alguien con React y TypeScript que pueda tocar también la API.",
+      "fields": [
+        { "label": "Publicado", "value": "2026-11-27" },
+        { "label": "Modalidad", "value": "100% remoto" },
+        { "label": "Seniority", "value": "Semi senior" },
+        { "label": "Rango", "value": "USD 2.000 – 2.800" }
+      ],
+      "list": {
+        "label": "Requisitos",
+        "items": [
+          "TypeScript y React en producción",
+          "Node.js y una base SQL",
+          "Inglés técnico de lectura",
+          "Disponibilidad para solapar 3 horas con UTC-4"
+        ]
+      },
+      "callouts": [
+        { "tone": "good", "label": "Encaja", "text": "Stack idéntico al portfolio y remoto confirmado por la publicación." },
+        { "tone": "warn", "label": "A revisar", "text": "Piden dos años de experiencia formal con Node; la ficha no aclara si se compensa con proyectos." }
+      ],
+      "links": [
+        { "href": "https://example.com/empleos/e-01", "label": "Ver ficha" }
+      ],
+      "search": "react typescript node sql remoto semi senior"
+    },
+    {
+      "id": "E-02",
+      "title": "Ingeniero de Plataforma Junior",
+      "subtitle": "Nube Andina · híbrido · Bogotá",
+      "badges": [
+        { "text": "medio", "tone": "warn" },
+        { "text": "híbrido", "tone": "neutral" }
+      ],
+      "chips": ["T — Soporte", "Remoto Sur", "ficha sin verificar"],
+      "facets": { "plan": "T", "platform": "remoto-sur", "fit": "medio" },
+      "summary": "Mantenimiento de infraestructura con Kubernetes, observabilidad y guardias rotativas. El rol es de soporte de plataforma, no de producto.",
+      "fields": [
+        { "label": "Publicado", "value": "2026-11-22" },
+        { "label": "Modalidad", "value": "Híbrido (2 días en oficina)" },
+        { "label": "Seniority", "value": "Junior" },
+        { "label": "Guardias", "value": "1 semana cada 6" }
+      ],
+      "list": {
+        "label": "Requisitos",
+        "items": [
+          "Linux y redes básicas",
+          "Docker o contenedores",
+          "Scripting en bash",
+          "Deseable: Kubernetes"
+        ]
+      },
+      "callouts": [
+        { "tone": "warn", "label": "Ubicación", "text": "La modalidad híbrida exige residir en Bogotá; no es compatible tal como está." }
+      ],
+      "links": [
+        { "href": "https://example.com/empleos/e-02", "label": "Ver ficha" }
+      ],
+      "search": "linux kubernetes soporte guardias híbrido"
+    },
+    {
+      "id": "E-03",
+      "title": "Pasantía en Desarrollo Frontend",
+      "subtitle": "Pampa Labs · remoto · 6 meses",
+      "badges": [
+        { "text": "alto", "tone": "good" },
+        { "text": "pasantía", "tone": "neutral" }
+      ],
+      "chips": ["P — Pasantías", "Pampa Jobs"],
+      "facets": { "plan": "P", "platform": "pampa-jobs", "fit": "alto" },
+      "summary": "Pasantía rentada con mentoría semanal y un proyecto real desde el primer mes. Ideal como puerta de entrada si se busca experiencia formal.",
+      "fields": [
+        { "label": "Publicado", "value": "2026-11-25" },
+        { "label": "Duración", "value": "6 meses" },
+        { "label": "Horario", "value": "20 h semanales" },
+        { "label": "Estipendio", "value": "USD 600 / mes" }
+      ],
+      "list": {
+        "label": "Requisitos",
+        "items": [
+          "HTML, CSS y JavaScript",
+          "Portfolio o repositorios públicos",
+          "Estudios en curso o terminados"
+        ]
+      },
+      "links": [
+        { "href": "https://example.com/empleos/e-03", "label": "Ver ficha" }
+      ],
+      "search": "pasantía frontend html css javascript mentoría"
+    },
+    {
+      "id": "E-04",
+      "title": "Desarrollador Backend Go",
+      "subtitle": "Taller Boreal · remoto · Europa",
+      "badges": [
+        { "text": "bajo", "tone": "bad" }
+      ],
+      "chips": ["D — Desarrollo", "Bolsa Andes", "zona horaria UTC+1"],
+      "facets": { "plan": "D", "platform": "bolsa-andes", "fit": "bajo" },
+      "summary": "Equipo pequeño con foco en servicios Go y procesamiento de pagos. Requiere experiencia previa en sistemas distribuidos y disponibilidad en horario europeo.",
+      "fields": [
+        { "label": "Publicado", "value": "2026-11-18" },
+        { "label": "Modalidad", "value": "Remoto" },
+        { "label": "Seniority", "value": "Senior" },
+        { "label": "Zona horaria", "value": "UTC+1" }
+      ],
+      "list": {
+        "label": "Requisitos",
+        "items": [
+          "Go en producción",
+          "PostgreSQL y colas de mensajes",
+          "Experiencia con sistemas de pago",
+          "Inglés fluido"
+        ]
+      },
+      "callouts": [
+        { "tone": "bad", "label": "Descartar", "text": "Pide 5 años en Go y horario europeo; no encaja con el perfil ni con la zona horaria." }
+      ],
+      "links": [
+        { "href": "https://example.com/empleos/e-04", "label": "Ver ficha" }
+      ],
+      "search": "go golang pagos senior europa"
+    },
+    {
+      "id": "E-05",
+      "title": "Frontend Engineer — Design Systems",
+      "subtitle": "Casa Mirlo · remoto · global",
+      "badges": [
+        { "text": "alto", "tone": "good" }
+      ],
+      "chips": ["D — Desarrollo", "Remoto Sur", "verificado"],
+      "facets": { "plan": "D", "platform": "remoto-sur", "fit": "alto" },
+      "summary": "Mantenimiento de una librería de componentes con React, Tailwind y tokens de diseño. El trabajo se mide por accesibilidad y consistencia, no por cantidad de features.",
+      "fields": [
+        { "label": "Publicado", "value": "2026-11-29" },
+        { "label": "Modalidad", "value": "Remoto" },
+        { "label": "Seniority", "value": "Mid" },
+        { "label": "Proceso", "value": "2 entrevistas + prueba paga" }
+      ],
+      "list": {
+        "label": "Requisitos",
+        "items": [
+          "React y TypeScript",
+          "Tailwind o CSS con variables",
+          "Accesibilidad (WCAG AA)",
+          "Portfolio con componentes"
+        ]
+      },
+      "callouts": [
+        { "tone": "good", "label": "Encaja", "text": "El proyecto del renderer de dossiers sirve como caso de estudio directo." }
+      ],
+      "links": [
+        { "href": "https://example.com/empleos/e-05", "label": "Ver ficha" }
+      ],
+      "search": "design systems tailwind accesibilidad componentes"
+    },
+    {
+      "id": "E-06",
+      "title": "Soporte Técnico N2 (turno rotativo)",
+      "subtitle": "Red Pampa · presencial · Buenos Aires",
+      "badges": [
+        { "text": "medio", "tone": "warn" }
+      ],
+      "chips": ["T — Soporte", "Pampa Jobs"],
+      "facets": { "plan": "T", "platform": "pampa-jobs", "fit": "medio" },
+      "summary": "Atención de tickets técnicos por teléfono y chat, con escalamiento a desarrollo. Requiere presencialidad y turnos rotativos de 8 horas.",
+      "fields": [
+        { "label": "Publicado", "value": "2026-11-20" },
+        { "label": "Modalidad", "value": "Presencial" },
+        { "label": "Horario", "value": "Rotativo 08–16 / 16–24" },
+        { "label": "Carga", "value": "~30 tickets por jornada" }
+      ],
+      "list": {
+        "label": "Requisitos",
+        "items": [
+          "Redes y sistemas operativos",
+          "Atención al público",
+          "Deseable: SQL básico"
+        ]
+      },
+      "callouts": [
+        { "tone": "warn", "label": "Turnos", "text": "El turno de 16 a 24 no es compatible con otros compromisos fijos." }
+      ],
+      "links": [
+        { "href": "https://example.com/empleos/e-06", "label": "Ver ficha" }
+      ],
+      "search": "soporte técnico tickets redes presencial"
+    },
+    {
+      "id": "E-07",
+      "title": "Desarrollador de Integraciones (contrato por proyecto)",
+      "subtitle": "Estudio Alerce · remoto · 3 meses",
+      "badges": [
+        { "text": "medio", "tone": "warn" }
+      ],
+      "chips": ["B — Plan B", "Bolsa Andes", "contrato"],
+      "facets": { "plan": "B", "platform": "bolsa-andes", "fit": "medio" },
+      "summary": "Contrato por proyecto para conectar sistemas de facturación con una API propia. Pago por hito y posible renovación.",
+      "fields": [
+        { "label": "Publicado", "value": "2026-11-21" },
+        { "label": "Duración", "value": "3 meses" },
+        { "label": "Tarifa", "value": "USD 1.500 / mes" },
+        { "label": "Facturación", "value": "Por hito" }
+      ],
+      "list": {
+        "label": "Requisitos",
+        "items": [
+          "Integración de APIs REST",
+          "Manejo de webhooks y reintentos",
+          "Documentación de contratos"
+        ]
+      },
+      "links": [
+        { "href": "https://example.com/empleos/e-07", "label": "Ver ficha" }
+      ],
+      "search": "integraciones api webhooks contrato facturación"
+    },
+    {
+      "id": "E-08",
+      "title": "Freelance — Landings animadas con Motion",
+      "subtitle": "Pampa Labs · remoto · proyecto puntual",
+      "badges": [
+        { "text": "por definir", "tone": "neutral" }
+      ],
+      "chips": ["F — Freelance", "Remoto Sur"],
+      "facets": { "platform": "remoto-sur" },
+      "summary": "Tres landings con animaciones de scroll y transiciones de página. El alcance aún no está cerrado: falta el presupuesto y la fecha de entrega.",
+      "fields": [
+        { "label": "Publicado", "value": "2026-11-28" },
+        { "label": "Alcance", "value": "Por confirmar" },
+        { "label": "Tarifa", "value": "Sin publicar" }
+      ],
+      "callouts": [
+        { "tone": "warn", "label": "Pendiente", "text": "La ficha no fija presupuesto ni plazo; hay que pedir alcance antes de cotizar." }
+      ],
+      "links": [
+        { "href": "https://example.com/empleos/e-08", "label": "Ver ficha" }
+      ],
+      "pending": true,
+      "search": "landing animaciones motion freelance pendiente"
+    }
+  ],
+  "footer": "Datos ficticios con fines de demostración. Ninguna empresa ni plataforma existe."
+}
