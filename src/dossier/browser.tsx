@@ -48,7 +48,9 @@ export function DossierBrowser({ facets, search, items }: DossierBrowserProps) {
       />
       {visibleItems.length === 0 ? (
         <p className="rounded-lg border border-border bg-card p-6 text-sm text-muted-foreground">
-          Ninguna ficha coincide con los filtros.
+          {items.length === 0
+            ? "Este documento no tiene fichas."
+            : "Ninguna ficha coincide con los filtros."}
         </p>
       ) : (
         <div className="flex flex-col gap-4">
