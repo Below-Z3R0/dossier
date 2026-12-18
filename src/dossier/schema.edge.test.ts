@@ -161,18 +161,18 @@ describe("schema.edge · ids y textos vacíos", () => {
     ).toBe(false);
   });
 
-  test("id con espacios o # se acepta sin rechazo (limitación: ancla #item-<id> rota)", () => {
-    expect(documentSchema.safeParse(itemWith({ id: " " })).success).toBe(true);
+  test("rechaza id solo con espacios y acepta espacios o # (limitación: ancla #item-<id> rota)", () => {
+    expect(documentSchema.safeParse(itemWith({ id: " " })).success).toBe(false);
     expect(documentSchema.safeParse(itemWith({ id: "a b#c" })).success).toBe(
       true,
     );
   });
 
-  test("title solo con espacios se acepta (limitación: min(1) sin trim)", () => {
+  test("rechaza title solo con espacios", () => {
     const doc = baseDocument({
       meta: { title: " ", lang: "es", generated_at: "2026-11-30" },
     });
-    expect(documentSchema.safeParse(doc).success).toBe(true);
+    expect(documentSchema.safeParse(doc).success).toBe(false);
   });
 });
 

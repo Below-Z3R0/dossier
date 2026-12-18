@@ -23,6 +23,7 @@ const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 const facetIdSchema = z
   .string()
+  .trim()
   .min(1)
   .refine((value) => !RESERVED_KEYS.has(value), "Id de faceta reservado");
 
@@ -48,7 +49,7 @@ const itemFacetsSchema = z
 export const toneSchema = z.enum(["neutral", "good", "warn", "bad"]);
 
 export const metaSchema = z.object({
-  title: z.string().min(1).max(120),
+  title: z.string().trim().min(1).max(120),
   subtitle: z.string().max(300).optional(),
   description: z.string().max(2000).optional(),
   lang: z.literal("es"),
@@ -60,22 +61,23 @@ export const metaSchema = z.object({
 export const facetOptionSchema = z.object({
   value: z
     .string()
+    .trim()
     .min(1)
     .refine(
       (value) => value !== "all",
       "El valor 'all' está reservado para sin filtrar",
     ),
-  label: z.string().min(1),
+  label: z.string().trim().min(1),
 });
 
 export const facetSchema = z
   .object({
     id: facetIdSchema,
-    label: z.string().min(1),
+    label: z.string().trim().min(1),
     kind: z.enum(["segmented", "select"]),
     options: z.array(facetOptionSchema),
-    default: z.string().min(1),
-    all_label: z.string().min(1).optional(),
+    default: z.string().trim().min(1),
+    all_label: z.string().trim().min(1).optional(),
   })
   .superRefine((facet, ctx) => {
     if (facet.kind === "segmented" && facet.options.length === 0) {
@@ -100,34 +102,34 @@ export const searchSchema = z.object({
 });
 
 export const badgeSchema = z.object({
-  text: z.string().min(1),
+  text: z.string().trim().min(1),
   tone: toneSchema,
 });
 
 export const fieldSchema = z.object({
-  label: z.string().min(1),
+  label: z.string().trim().min(1),
   value: z.union([z.string(), z.array(z.string())]),
 });
 
 export const listSchema = z.object({
-  label: z.string().min(1),
+  label: z.string().trim().min(1),
   items: z.array(z.string()),
 });
 
 export const calloutSchema = z.object({
   tone: toneSchema,
-  label: z.string().min(1).optional(),
-  text: z.string().min(1),
+  label: z.string().trim().min(1).optional(),
+  text: z.string().trim().min(1),
 });
 
 export const linkSchema = z.object({
   href: hrefSchema,
-  label: z.string().min(1),
+  label: z.string().trim().min(1),
 });
 
 export const itemSchema = z.object({
-  id: z.string().min(1),
-  title: z.string().min(1).max(200),
+  id: z.string().trim().min(1),
+  title: z.string().trim().min(1).max(200),
   subtitle: z.string().max(300).optional(),
   badges: z.array(badgeSchema).optional(),
   chips: z.array(z.string().max(60)).optional(),
