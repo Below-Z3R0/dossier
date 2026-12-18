@@ -149,28 +149,35 @@ scripts/
   check.ts                CLI de bun run check (una línea por archivo + resumen)
 src/app/                  Next.js 16 (App Router)
   layout.tsx              tema (4 paletas + system), anti-FOUC, barra con selector, metadata
-  page.tsx                índice: lista los documentos de data/ en tarjetas
-  d/[slug]/page.tsx       lee data/<slug>.json en cada request, valida y renderiza
   not-found.tsx           404 con link al índice
   error.tsx               límite de error de cliente
   globals.css             tokens de Tailwind v4 y las 4 paletas
+  (dossier)/              dominio Dossier: rutas / y /d/[slug]
+    page.tsx              índice: lista los documentos de data/ en tarjetas
+    d/[slug]/page.tsx     lee data/<slug>.json en cada request, valida y renderiza
+    composition.ts        arma el service con el adapter de infraestructura
+    schemas.ts            validación Zod de dossier.v1
+    types.ts              tipos inferidos y contratos de props
+    ports/document-repository.ts       puerto de lectura de documentos
+    services/documents-service.ts      readDocument, listDocuments, checkData
+    services/document-filters.ts       filtrado por facetas y búsqueda
+    components/
+      Card.tsx            ficha completa
+      FilterBar.tsx       controles nativos (botones aria-pressed, select, input search)
+      DossierBrowser.tsx  islote con estado: filtros, useMemo y estados vacíos
+      DossierDocument.tsx encabezado (con backHref opcional), browser y pie
+      DocumentError.tsx   panel de documento inválido con issues
+    __tests__/            7 archivos de test
+    README.md             doc del módulo (contrato, archivos, decisiones)
+    tests.md / bugs.md    casos de test y registro de bugs
 src/components/
+  components.ts           barrel de la UI compartida
+  types.ts                contratos de la UI compartida
   hooks/themeProvider.tsx envuelve next-themes con las 4 paletas y default "system"
   hooks/useTheme.tsx      hook tipado: Theme, THEMES (labels en español), useTheme()
   atoms/ThemeSwitcher.tsx botón + menú de paletas con tokens
-src/dossier/              componentes puros, validación y lógica (sin imports de Next)
-  schema.ts               validación Zod de dossier.v1
-  search.ts               normalización, filtrado por facetas y búsqueda
-  tones.ts                clases de tono neutral/good/warn/bad
-  document.tsx            encabezado (con backHref opcional), browser y pie
-  browser.tsx             islote con estado: filtros, useMemo y estados vacíos
-  filters.tsx             controles nativos (botones aria-pressed, select, input search)
-  card.tsx                ficha completa
-src/lib/
-  documents.ts            readDocument/listDocuments con fs y slugs seguros
-  check.ts                checkDataDir: recorre data/ y devuelve válidos y fallas
-  README.md               doc del módulo (contrato, archivos, decisiones)
-  tests.md / bugs.md      casos de test y registro de bugs
+src/utilities/            helpers puros (slug, normalizeText)
+src/infrastructure/fs/    FileDocumentRepository: adapter del puerto sobre node:fs
 docs/
   schema.md               contrato dossier.v1
   screenshot.png          captura del índice
