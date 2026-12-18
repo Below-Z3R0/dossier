@@ -1,0 +1,205 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { checkDataDir } from "./check";
+
+const validDocument = {
+  schema: "dossier.v1",
+  meta: {
+    title: "Documento válido",
+    subtitle: "Subtítulo de prueba",
+    lang: "es",
+    generated_at: "2026-11-30",
+  },
+  items: [
+    { id: "a", title: "Ficha A" },
+    { id: "b", title: "Ficha B" },
+  ],
+};
+
+let tempDir: string;
+
+beforeAll(async () => {
+  tempDir = await mkdtemp(path.join(os.tmpdir(), "dossier-check-"));
+  await writeFile(
+    path.join(tempDir, "valido.json"),
+    JSON.stringify(validDocument),
+  );
+  await writeFile(path.join(tempDir, "roto.json"), "{ no es json");
+  await writeFile(
+    path.join(tempDir, "invalido.json"),
+    JSON.stringify({
+      schema: "dossier.v2",
+      meta: { title: "Sin idioma", generated_at: "2026-11-30" },
+      items: [],
+    }),
+  );
+  await writeFile(
+    path.join(tempDir, "Roto.json"),
+    JSON.stringify(validDocument),
+  );
+});
+
+afterAll(async () => {
+  await rm(tempDir, { recursive: true, force: true });
+});
+
+describe("check.checkDataDir · validaciones", () => {
+  test("JSON válido reporta total, valid y el documento con título y fichas", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "dossier-check-ok-"));
+    try {
+      await writeFile(path.join(dir, "ok.json"), JSON.stringify(validDocument));
+      const report = await checkDataDir(dir);
+      expect(report.total).toBe(1);
+      expect(report.valid).toBe(1);
+      expect(report.failures).toEqual([]);
+      expect(report.documents).toEqual([
+        { file: "ok.json", title: "Documento válido", items: 2 },
+      ]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("JSON roto da failure invalid_json con el archivo", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "dossier-check-json-"));
+    try {
+      await writeFile(path.join(dir, "roto.json"), "{ no es json");
+      const report = await checkDataDir(dir);
+      expect(report.total).toBe(1);
+      expect(report.valid).toBe(0);
+      expect(report.failures).toHaveLength(1);
+      const failure = report.failures[0];
+      expect(failure?.file).toBe("roto.json");
+      expect(failure?.error).toBe("invalid_json");
+      expect(failure?.message ?? "").not.toBe("");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("documento que no valida da invalid_document con issues con path y mensaje", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "dossier-check-doc-"));
+    try {
+      await writeFile(
+        path.join(dir, "invalido.json"),
+        JSON.stringify({
+          schema: "dossier.v2",
+          meta: { title: "Sin idioma", generated_at: "2026-11-30" },
+          items: [],
+        }),
+      );
+      const report = await checkDataDir(dir);
+      expect(report.failures).toHaveLength(1);
+      const failure = report.failures[0];
+      expect(failure?.file).toBe("invalido.json");
+      expect(failure?.error).toBe("invalid_document");
+      const issues = failure?.issues ?? [];
+      expect(issues.length).toBeGreaterThan(0);
+      for (const issue of issues) {
+        expect(typeof issue.path).toBe("string");
+        expect(issue.message).not.toBe("");
+      }
+      expect(issues.some((issue) => issue.path === "schema")).toBe(true);
+      expect(issues.some((issue) => issue.path === "meta.lang")).toBe(true);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("nombre de archivo inválido da failure invalid_slug", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "dossier-check-slug-"));
+    try {
+      await writeFile(
+        path.join(dir, "Roto.json"),
+        JSON.stringify(validDocument),
+      );
+      const report = await checkDataDir(dir);
+      expect(report.total).toBe(1);
+      expect(report.valid).toBe(0);
+      expect(report.failures).toHaveLength(1);
+      const failure = report.failures[0];
+      expect(failure?.file).toBe("Roto.json");
+      expect(failure?.error).toBe("invalid_slug");
+      expect(failure?.message ?? "").toContain("minúsculas");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  test("directorio inexistente o vacío da 0 documentos y sin fallas", async () => {
+    const missing = path.join(tempDir, "no-existe");
+    const missingReport = await checkDataDir(missing);
+    expect(missingReport).toEqual({
+      total: 0,
+      valid: 0,
+      documents: [],
+      failures: [],
+    });
+
+    const empty = await mkdtemp(path.join(os.tmpdir(), "dossier-check-empty-"));
+    try {
+      const emptyReport = await checkDataDir(empty);
+      expect(emptyReport).toEqual({
+        total: 0,
+        valid: 0,
+        documents: [],
+        failures: [],
+      });
+    } finally {
+      await rm(empty, { recursive: true, force: true });
+    }
+  });
+
+  test("un fallo no impide reportar los demás documentos", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "dossier-check-mix-"));
+    try {
+      await writeFile(
+        path.join(dir, "a-ok.json"),
+        JSON.stringify(validDocument),
+      );
+      await writeFile(path.join(dir, "b-roto.json"), "{ roto");
+      await writeFile(
+        path.join(dir, "Malo.json"),
+        JSON.stringify(validDocument),
+      );
+      await mkdir(path.join(dir, "no-json.txt"), { recursive: true });
+      await writeFile(path.join(dir, "notas.txt"), "texto");
+
+      const report = await checkDataDir(dir);
+      expect(report.total).toBe(3);
+      expect(report.valid).toBe(1);
+      expect(report.documents.map((entry) => entry.file)).toEqual([
+        "a-ok.json",
+      ]);
+      expect(report.failures.map((failure) => failure.file)).toEqual([
+        "b-roto.json",
+        "Malo.json",
+      ]);
+      expect(report.failures.map((failure) => failure.error)).toEqual([
+        "invalid_json",
+        "invalid_slug",
+      ]);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("check.checkDataDir · directorio compartido", () => {
+  test("reporta válidos y fallas del mismo directorio sin cortarse", async () => {
+    const report = await checkDataDir(tempDir);
+    expect(report.total).toBe(4);
+    expect(report.valid).toBe(1);
+    expect(report.documents.map((entry) => entry.file)).toEqual([
+      "valido.json",
+    ]);
+    expect(report.failures).toHaveLength(3);
+    expect(report.failures.map((failure) => failure.file).sort()).toEqual([
+      "Roto.json",
+      "invalido.json",
+      "roto.json",
+    ]);
+  });
+});

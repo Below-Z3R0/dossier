@@ -27,7 +27,13 @@ export type ReadDocumentResult =
 
 export type ListedDocument =
   | { slug: string; ok: true; document: DocumentData }
-  | { slug: string; ok: false; error: string; message?: string };
+  | {
+      slug: string;
+      ok: false;
+      error: string;
+      message?: string;
+      issues?: DocumentIssue[];
+    };
 
 export async function readDocument(
   slug: string,
@@ -126,6 +132,7 @@ export async function listDocuments(
         ok: false,
         error: result.error,
         message: result.message,
+        issues: result.issues,
       });
     }
   }
