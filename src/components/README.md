@@ -26,8 +26,9 @@ variables de `src/app/globals.css`; documentos relacionados: `docs/README.md` y
 - **Entrada:** `ThemeProvider` (wrapper de `next-themes`) recibe las props del provider con defaults
   `enableSystem = true`, `defaultTheme = "system"` y `themes = ["light", "dark", "rosepine-dark",
   "rosepine-light"]`; `ThemeSwitcher` acepta `className?: string`.
-- **Salida:** `useTheme()` devuelve `{ theme, setTheme, mounted }` con `theme` tipado a las 4 paletas
-  (`mounted` en `false` indica que aún no hay hidratación); `THEMES` trae los labels en español;
+- **Salida:** `useTheme()` devuelve `{ theme, setTheme, mounted }` con `theme: Theme | null` (`null`
+  mientras `mounted` es `false`: no afirma ninguna paleta; `ThemeSwitcher` usa `mounted` para el
+  estado activo); `THEMES` trae los labels en español;
   `ThemeSwitcher` dibuja el botón «Cambiar paleta» con `aria-expanded`, el menú desplegable con
   `aria-pressed` en la activa y se cierra al elegir.
 - **Errores:** no lanza; si `localStorage` no tiene una paleta válida, el script anti-FOUC de

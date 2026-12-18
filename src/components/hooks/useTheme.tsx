@@ -26,8 +26,8 @@ export function useTheme() {
     setMounted(true);
   }, []);
 
-  const theme: Theme =
-    mounted && isTheme(resolvedTheme) ? resolvedTheme : "rosepine-dark";
+  const theme: Theme | null =
+    mounted && isTheme(resolvedTheme) ? resolvedTheme : null;
 
   const setTheme = (newTheme: Theme) => {
     setNextTheme(newTheme);
