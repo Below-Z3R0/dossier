@@ -33,7 +33,9 @@ export function FilterBar({
       <div className="flex flex-wrap items-end gap-4">
         {facets.map((facet) => {
           const options = optionsByFacet[facet.id] ?? facet.options;
-          const current = selected[facet.id] ?? facet.default;
+          const current = Object.hasOwn(selected, facet.id)
+            ? selected[facet.id]
+            : facet.default;
           if (facet.kind === "segmented") {
             return (
               <fieldset key={facet.id} className="flex flex-col gap-1.5">

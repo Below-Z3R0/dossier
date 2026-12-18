@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Card } from "./card";
 import { FilterBar } from "./filters";
-import type { Facet, FacetOption, Item, Search } from "./schema";
+import type { Facet, Item, Search } from "./schema";
 import { facetOptions, filterItems } from "./search";
 
 type DossierBrowserProps = {
@@ -13,18 +13,18 @@ type DossierBrowserProps = {
 };
 
 export function DossierBrowser({ facets, search, items }: DossierBrowserProps) {
-  const [selected, setSelected] = useState<Record<string, string>>(() => {
-    const initial: Record<string, string> = {};
-    for (const facet of facets) initial[facet.id] = facet.default;
-    return initial;
-  });
+  const [selected, setSelected] = useState<Record<string, string>>(() =>
+    Object.fromEntries(facets.map((facet) => [facet.id, facet.default])),
+  );
   const [query, setQuery] = useState("");
 
-  const optionsByFacet = useMemo(() => {
-    const result: Record<string, FacetOption[]> = {};
-    for (const facet of facets) result[facet.id] = facetOptions(facet, items);
-    return result;
-  }, [facets, items]);
+  const optionsByFacet = useMemo(
+    () =>
+      Object.fromEntries(
+        facets.map((facet) => [facet.id, facetOptions(facet, items)]),
+      ),
+    [facets, items],
+  );
 
   const visibleItems = useMemo(
     () => filterItems(items, selected, query),

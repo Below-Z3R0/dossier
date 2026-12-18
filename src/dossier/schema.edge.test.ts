@@ -398,11 +398,23 @@ describe("schema.edge · facetas", () => {
   });
 
   test("rechaza item con faceta __proto__ no declarada", () => {
-    // BUG schema.ts:79: z.record descarta la clave "__proto__" y superRefine nunca ve la faceta no declarada
     const parsed = JSON.parse(
       '{"schema":"dossier.v1","meta":{"title":"T","lang":"es","generated_at":"2026-11-30"},"items":[{"id":"a","title":"A","facets":{"__proto__":"D"}}]}',
     );
     expect(documentSchema.safeParse(parsed).success).toBe(false);
+  });
+
+  test("rechaza ids y claves de faceta reservadas (__proto__, constructor, prototype)", () => {
+    for (const key of ["__proto__", "constructor", "prototype"]) {
+      const withFacet = baseDocument({
+        facets: [
+          { id: key, label: "P", kind: "select", options: [], default: "all" },
+        ],
+      });
+      const withKey = itemWith({ facets: { [key]: "D" } });
+      expect(documentSchema.safeParse(withFacet).success).toBe(false);
+      expect(documentSchema.safeParse(withKey).success).toBe(false);
+    }
   });
 
   test("rechaza valores de faceta que no son string", () => {

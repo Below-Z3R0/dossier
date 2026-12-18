@@ -13,6 +13,32 @@ const hrefSchema = z.string().refine((value) => {
   }
 }, "El enlace debe ser http o https");
 
+const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+const facetIdSchema = z
+  .string()
+  .min(1)
+  .refine((value) => !RESERVED_KEYS.has(value), "Id de faceta reservado");
+
+const itemFacetsSchema = z
+  .custom<Record<string, unknown>>(
+    (value) =>
+      typeof value === "object" && value !== null && !Array.isArray(value),
+    "facets debe ser un objeto",
+  )
+  .superRefine((value, ctx) => {
+    for (const key of Object.keys(value)) {
+      if (RESERVED_KEYS.has(key)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Clave de faceta reservada: ${key}`,
+          path: [key],
+        });
+      }
+    }
+  })
+  .pipe(z.record(z.string(), z.string()));
+
 export const toneSchema = z.enum(["neutral", "good", "warn", "bad"]);
 
 export const metaSchema = z.object({
@@ -37,7 +63,7 @@ export const facetOptionSchema = z.object({
 });
 
 export const facetSchema = z.object({
-  id: z.string().min(1),
+  id: facetIdSchema,
   label: z.string().min(1),
   kind: z.enum(["segmented", "select"]),
   options: z.array(facetOptionSchema),
@@ -82,7 +108,7 @@ export const itemSchema = z.object({
   subtitle: z.string().max(300).optional(),
   badges: z.array(badgeSchema).optional(),
   chips: z.array(z.string().max(60)).optional(),
-  facets: z.record(z.string(), z.string()).optional(),
+  facets: itemFacetsSchema.optional(),
   summary: z.string().max(2000).optional(),
   fields: z.array(fieldSchema).optional(),
   list: listSchema.optional(),
@@ -148,6 +174,14 @@ export const documentSchema = z
       itemIds.add(item.id);
 
       for (const [facetId, value] of Object.entries(item.facets ?? {})) {
+        if (RESERVED_KEYS.has(facetId)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `Clave de faceta reservada: ${facetId}`,
+            path: ["items", itemIndex, "facets", facetId],
+          });
+          continue;
+        }
         const facet = facetById.get(facetId);
         if (!facet) {
           ctx.addIssue({
