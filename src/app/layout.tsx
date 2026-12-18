@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Script from "next/script";
+import { domAnimation, LazyMotion } from "@/components/animations/Animations";
 import { ThemeSwitcher } from "@/components/components";
 import { ThemeProvider } from "@/components/hooks/themeProvider";
 import "./globals.css";
@@ -23,10 +23,10 @@ export default function RootLayout({
       className="h-full antialiased scroll-smooth scrollbar-gutter-stable"
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: ANTI_FOUC_SCRIPT }} />
+      </head>
       <body className="min-h-full text-[18px] leading-[145%] tracking-[0.18px] text-foreground bg-background font-display">
-        <Script id="theme-anti-fouc" strategy="beforeInteractive">
-          {ANTI_FOUC_SCRIPT}
-        </Script>
         <ThemeProvider
           attribute="class"
           defaultTheme="system"
@@ -34,10 +34,12 @@ export default function RootLayout({
           themes={["light", "dark", "rosepine-dark", "rosepine-light"]}
           disableTransitionOnChange
         >
-          <div className="mx-auto flex max-w-4xl justify-end px-4 pt-4">
-            <ThemeSwitcher />
-          </div>
-          {children}
+          <LazyMotion features={domAnimation} strict>
+            <div className="mx-auto flex max-w-4xl justify-end px-4 pt-4">
+              <ThemeSwitcher />
+            </div>
+            {children}
+          </LazyMotion>
         </ThemeProvider>
       </body>
     </html>
