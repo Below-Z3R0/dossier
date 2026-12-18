@@ -1,15 +1,16 @@
 # Dossier
 
-Un visor de documentos hecho con React y Next.js sobre archivos JSON: el agente escribe un JSON,
-la app lo muestra. Cambiar el dato es cambiar el archivo, y la página se actualiza al recargar.
+Un visor de documentos hecho con React y Next.js sobre archivos JSON: el dato es el archivo, la
+presentación es fija y reutilizable. Cambiar el dato es cambiar el JSON, y la página se actualiza al
+recargar.
 
 ![Índice de Dossier en tema oscuro](docs/screenshot.png)
 
 > **Estado:** fase 1 y fase 2 completas. La app corre con Bun, lista los documentos de `data/` en
 > `/`, renderiza cada uno en `/d/<slug>` y valida contra `dossier.v1` con Zod. `bun run check`
-> valida todos los `data/*.json` y sale con código 1 si alguno falla. Tema con 4 paletas y selector
-> en la barra superior. `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build` y
-> `bun run check` salen en 0.
+> valida todos los `data/*.json` y sale con código 1 si alguno falla. Tema con 4 paletas, selector
+> en la barra superior, skeletons de carga y Motion (`LazyMotion`) listo para animar.
+> `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build` y `bun run check` salen en 0.
 
 ## Cómo funciona
 
@@ -17,7 +18,7 @@ la app lo muestra. Cambiar el dato es cambiar el archivo, y la página se actual
 data/<slug>.json  →  app Next.js (lee el archivo en el servidor en cada request)  →  /d/<slug>
 ```
 
-1. El agente escribe o actualiza `data/<slug>.json` (validado contra `dossier.v1`).
+1. Se escribe o actualiza `data/<slug>.json` (validado contra `dossier.v1`).
 2. `bun install` y después `bun run dev` (o `bun run build && bun run start`) sirve la app en
    `localhost:3000`.
 3. `/` lista los documentos: título, subtítulo, cantidad de fichas y fecha, en tarjetas ordenadas
@@ -61,7 +62,8 @@ JSON mínimo válido (`data/tres-opciones.json`):
 ```
 
 El contrato completo está en [`docs/schema.md`](docs/schema.md); el ejemplo con todas las secciones,
-en [`examples/dossier-demo.json`](examples/dossier-demo.json).
+en [`examples/dossier-demo.json`](examples/dossier-demo.json). El índice de toda la documentación
+está en [`docs/README.md`](docs/README.md).
 
 ## Validación: `bun run check`
 
@@ -131,14 +133,15 @@ La especificación completa —reglas de filtrado, tonos, límites y versionado�
 
 Cuatro paletas con los tokens de `src/app/globals.css`: **Claro**, **Oscuro**, **Rosepine oscuro**
 y **Rosepine claro**. El tema inicial sigue al sistema (`defaultTheme="system"`), el script
-anti-FOUC aplica la clase antes del primer pintado y la elección se guarda en `localStorage`.
+anti-FOUC inline en `<head>` aplica la clase antes del primer pintado y la elección se guarda en
+`localStorage`.
 
 El selector está en la barra superior de todas las páginas (`/` y `/d/<slug>`), a la derecha: un
 botón «Cambiar paleta» (`aria-label`, `aria-expanded`) que despliega las 4 opciones con
 `aria-pressed` en la activa y se cierra al elegir. Vive en `src/components/` (el hook
-`useTheme.tsx` y el átomo `ThemeSwitcher.tsx`); `src/dossier/` no importa `next-themes` ni Next.
-Todos los estilos salen de tokens (`bg-card`, `border-border`, `text-foreground`, `hover:bg-hover`,
-`bg-pressed`, `bg-popover`).
+`useTheme.tsx` y el átomo `ThemeSwitcher.tsx`); `src/app/(dossier)/` no importa `next-themes` ni
+Next en sus componentes presentacionales. Todos los estilos salen de tokens (`bg-card`,
+`border-border`, `text-foreground`, `hover:bg-hover`, `bg-pressed`, `bg-popover`).
 
 ## Arquitectura
 
@@ -148,13 +151,15 @@ examples/                 ejemplo de referencia
 scripts/
   check.ts                CLI de bun run check (una línea por archivo + resumen)
 src/app/                  Next.js 16 (App Router)
-  layout.tsx              tema (4 paletas + system), anti-FOUC, barra con selector, metadata
+  layout.tsx              head con anti-FOUC inline, ThemeProvider padre de body, LazyMotion
+  loading.tsx             HomePageSkeleton mientras carga la home
   not-found.tsx           404 con link al índice
-  error.tsx               límite de error de cliente
+  error.tsx               límite de error de cliente (mensaje genérico, log con tag [error])
   globals.css             tokens de Tailwind v4 y las 4 paletas
   (dossier)/              dominio Dossier: rutas / y /d/[slug]
     page.tsx              índice: lista los documentos de data/ en tarjetas
     d/[slug]/page.tsx     lee data/<slug>.json en cada request, valida y renderiza
+    d/[slug]/loading.tsx  DocumentSkeleton mientras carga el documento
     composition.ts        arma el service con el adapter de infraestructura
     schemas.ts            validación Zod de dossier.v1
     types.ts              tipos inferidos y contratos de props
@@ -171,14 +176,19 @@ src/app/                  Next.js 16 (App Router)
     README.md             doc del módulo (contrato, archivos, decisiones)
     tests.md / bugs.md    casos de test y registro de bugs
 src/components/
-  components.ts           barrel de la UI compartida
-  types.ts                contratos de la UI compartida
+  components.ts           barrel de la UI compartida (ThemeSwitcher, LazyMotion, domAnimation)
+  types.ts                contrato de props de la UI compartida
+  atoms/ThemeSwitcher.tsx botón + menú de paletas con tokens
   hooks/themeProvider.tsx envuelve next-themes con las 4 paletas y default "system"
   hooks/useTheme.tsx      hook tipado: Theme, THEMES (labels en español), useTheme()
-  atoms/ThemeSwitcher.tsx botón + menú de paletas con tokens
+  hooks/theming.v2.ts     documentación ejecutable de tokens y utilities
+  animations/Animations.tsx  re-exporta domAnimation y LazyMotion de motion/react
+  skeletons/              SkeletonPulse, HomePageSkeleton, DocumentSkeleton y skeletonindex
+  README.md               doc del módulo (theming, motion, skeletons, decisiones)
 src/utilities/            helpers puros (slug, normalizeText)
 src/infrastructure/fs/    FileDocumentRepository: adapter del puerto sobre node:fs
 docs/
+  README.md               índice de la documentación
   schema.md               contrato dossier.v1
   screenshot.png          captura del índice
 ```
@@ -188,30 +198,35 @@ docs/
 - **El servidor lee el archivo, no una base.** `d/[slug]/page.tsx` lee `data/<slug>.json` con `fs`
   en cada request (`dynamic = 'force-dynamic'`, `revalidate = 0`): no hace falta recompilar ni
   reiniciar para ver un JSON nuevo. En desarrollo además hay recarga en caliente.
-- **Validación en el borde.** `schema.ts` valida con Zod antes de renderizar; un JSON inválido
+- **Validación en el borde.** `schemas.ts` valida con Zod antes de renderizar; un JSON inválido
   muestra el error con sus issues, no una pantalla rota. El slug se valida contra
   `/^[a-z0-9-]+$/` antes de tocar el sistema de archivos. `listDocuments` devuelve una entrada por
   cada `.json` (los nombres inválidos con `invalid_slug`), y `readDocument` distingue
   `invalid_slug`, `not_found` (incluye `EISDIR`/`ENOTDIR`), `invalid_json`, `invalid_document` y
-  `read_error`.
-- **Validación previa desde la terminal.** `checkDataDir` (`src/lib/check.ts`) usa `listDocuments`
-  y devuelve `{ total, valid, documents, failures }`; `scripts/check.ts` es la capa delgada que
-  imprime y decide el código de salida. `checkDataDir` no imprime ni llama a `process.exit`.
+  `read_error`; `read_error` e `invalid_json` loguean el detalle con `[documents]` en el server y
+  muestran un mensaje genérico.
+- **Validación previa desde la terminal.** `documentsService.checkData()`
+  (`src/app/(dossier)/services/documents-service.ts`) usa `listDocuments` y devuelve
+  `{ total, valid, documents, failures }`; `scripts/check.ts` es la capa delgada que imprime y
+  decide el código de salida. `checkData` no imprime ni llama a `process.exit`.
 - **Reglas del schema que protegen la UI.** Fecha calendario real, `id` de ficha/faceta
   `/^[A-Za-z0-9_-]+$/`, `options: []` solo en `select`, `all_label` solo en `segmented`, `"all"`
   reservado como centinela (no vale como opción ni como valor de item), claves `__proto__`,
   `constructor` y `prototype` rechazadas, y `href` http/https con host normalizado.
 - **Los datos no llevan HTML.** Todo string se renderiza como texto de React; sin
-  `dangerouslySetInnerHTML` ni `innerHTML`.
+  `dangerouslySetInnerHTML` en los componentes de datos ni `innerHTML`.
 - **Vuelta al índice siempre.** `DossierDocument` acepta `backHref` opcional y dibuja «← Volver a
-  dossiers» como ancla HTML (sin Next dentro de `src/dossier/`); `/d/[slug]` lo pasa como `/` y el
-  panel de error usa `next/link`.
+  dossiers» como ancla HTML (sin Next en `src/app/(dossier)/components/`); `/d/[slug]` lo pasa como
+  `/` y el panel de error usa el mismo ancla.
+- **Carga y movimiento.** `loading.tsx` en la raíz y en `d/[slug]` muestran skeletons sin `<main>`
+  duplicado; el layout envuelve barra y páginas en `LazyMotion features={domAnimation} strict` para
+  animar más adelante con `m`.
 
 ## Stack
 
 React 19 · Next.js 16 (App Router + Turbopack) · TypeScript · Tailwind v4 · Zod · next-themes ·
-Bun · Biome. Sin base de datos, sin autenticación ni servicios externos. Tema con 4 paletas
-(`light`, `dark`, `rosepine-dark`, `rosepine-light`) y `system` por defecto.
+motion (v14) · Bun · Biome. Sin base de datos, sin autenticación ni servicios externos. Tema con 4
+paletas (`light`, `dark`, `rosepine-dark`, `rosepine-light`) y `system` por defecto.
 
 ## Comandos
 
@@ -237,11 +252,10 @@ repo sigue siendo desplegable con `next build` si hiciera falta, pero no es el c
 | Fase | Qué entrega |
 |---|---|
 | 0 · contrato | `docs/schema.md` + `examples/dossier-demo.json` — **hecho** |
-| 1 · renderer | `src/dossier/*`, `/d/[slug]` leyendo `data/`, validación con Zod — **hecho** |
-| 2 · índice y carga | tarjetas en `/` (título, subtítulo, fichas, fecha, orden por slug), selector de 4 paletas, link «Volver a dossiers», `bun run check` — **hecho** |
+| 1 · renderer | dominio `(dossier)`, `/d/[slug]` leyendo `data/`, validación con Zod — **hecho** |
+| 2 · índice y carga | tarjetas en `/` (título, subtítulo, fichas, fecha, orden por slug), selector de 4 paletas, link «Volver a dossiers», `bun run check`, skeletons y Motion — **hecho** |
 | 3 · caso real | migrar un dossier existente al esquema y comparar — pendiente |
 | 4 · layouts | `table` y `timeline` como campos opcionales nuevos (sin romper v1) — pendiente |
-| cierre · skill | skill `dossier-json` (JSON → componentes); cada perfil instala su copia de Dossier en su capa agente, así los datos y cambios de un perfil no tocan a otro — pendiente |
 
 ## Otros proyectos
 

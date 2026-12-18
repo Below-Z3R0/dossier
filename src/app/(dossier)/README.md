@@ -129,6 +129,7 @@ const report = await documentsService.checkData();
 | `components/DocumentError.tsx` | 44 | Panel de documento inválido con issues y link de vuelta | `DocumentError` | `types` |
 | `page.tsx` | 68 | Ruta `/`: lista los documentos de `data/` | `HomePage` (default) | `next/link`, `composition` |
 | `d/[slug]/page.tsx` | 32 | Ruta `/d/[slug]`: lee en cada request, 404 o documento/error | `DocumentPage` (default) | `next/navigation`, `composition`, `components/*` |
+| `d/[slug]/loading.tsx` | 5 | Estado de carga de `/d/[slug]` con `DocumentSkeleton` | `Loading` (default) | `components/skeletons/skeletonindex` |
 | `__tests__/schema.test.ts` | 102 | Casos válidos e inválidos del schema | tests | `schemas`, `examples/` |
 | `__tests__/schema.edge.test.ts` | 568 | Límites, fechas, ids, facetas, claves reservadas, enlaces y tipos | tests | `schemas` |
 | `__tests__/search.test.ts` | 121 | Filtrado AND/all/acentos, búsqueda y opciones derivadas | tests | `types`, `services/document-filters`, `utilities/text` |
@@ -136,7 +137,7 @@ const report = await documentsService.checkData();
 | `__tests__/documents.test.ts` | 109 | Casos base de lectura y listado con el adapter fs | tests | `services/documents-service`, `infrastructure/fs/FileDocumentRepository` |
 | `__tests__/documents.edge.test.ts` | 247 | Slugs hostiles, JSON hostil y listado con nombres inválidos | tests | `services/documents-service`, `infrastructure/fs/FileDocumentRepository` |
 | `__tests__/check.test.ts` | 212 | Válido, JSON roto, documento inválido con issues, slug inválido, directorio vacío y fallas parciales | tests | `services/documents-service`, `infrastructure/fs/FileDocumentRepository` |
-| `README.md` | 202 | Este documento | — | — |
+| `README.md` | 203 | Este documento | — | — |
 | `tests.md` | 182 | Qué prueba cada test y qué no está cubierto | — | — |
 | `bugs.md` | 182 | Hallazgos y fixes resueltos (H1–H3, M1–M3, B1–B8) | — | — |
 
