@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
-import { ThemeSwitcher } from "@/components/atoms/ThemeSwitcher";
+import { ThemeSwitcher } from "@/components/components";
 import { ThemeProvider } from "@/components/hooks/themeProvider";
 import "./globals.css";
 
