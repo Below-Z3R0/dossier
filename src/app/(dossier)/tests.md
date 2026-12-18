@@ -3,7 +3,7 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (9 archivos, 114 tests; 1 rojo por bug de proxy)
+bun test                                        # toda la suite (9 archivos, 115 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
@@ -128,9 +128,10 @@ FileDocumentRepository(dir))`; ningún test toca el disco fuera del `dataDir` in
 | `listDocuments` documento completo | Datos parseados | `valido.json` | `meta.title` y 1 item |
 | `listDocuments` directorio inexistente | `ENOENT` en `readdir` | ruta ausente | `[]` |
 | `listSlugs` con nombres raros | Mayúsculas, `_`, puntos, `..json`, `.json`, `.JSON`, dir `sub.json`, `.txt` | `Mayus.json`, `con_underscore.json`, `a.b.json`, `..json`, `.json`, `raro.JSON`, `notas.txt`, dir `sub.json` | set exacto `""`, `.`, `Mayus`, `a.b`, `con_underscore`, `roto`, `valido`; sin `raro`, `sub` ni `notas` |
-| `exists` vs archivos reales | Coincidencia con `.json` exacto | mismos archivos | true para `valido`, `Mayus`, `a.b`, `con_underscore`, `roto`; false para `raro` (`.JSON`), `sub` (dir), `notas`, `no-existe` |
-| `exists("")` vs `has("")` | Guardia de `isValidSlug` en el service | archivo `data/.json` presente | `exists("")` true; `has("")` false |
-| `exists("../fuera")` vs `has("../fuera")` | Escape del dataDir en el puerto vs guardia del service | `fuera.json` en el directorio padre del `dataDir` | `exists` true (NOTA: adapter no valida slug); `has` false |
+| `exists` vs archivos reales | Coincidencia con `.json` exacto y slug válido | mismos archivos | true para `valido`, `roto`; false para `Mayus`, `a.b`, `con_underscore` (slug inválido), `raro` (`.JSON`), `sub` (dir), `notas`, `no-existe` |
+| `exists("")` vs `has("")` | Adapter valida slug (H-M3) | archivo `data/.json` presente | `exists("")` false; `has("")` false |
+| `exists("../fuera")` vs `has("../fuera")` | El adapter no sale del dataDir (H-M3) | `fuera.json` en el directorio padre del `dataDir` | `exists` false; `readRaw` `not_found`; `has` false |
+| symlink `enlace.json` → `valido.json` (H-M1) | Política única: symlinks rechazados | `symlinkSync` en un `mkdtemp` | `listSlugs` no lo lista; `exists("enlace")` false; `readRaw("enlace")` `not_found` (se omite con aviso si el SO no permite symlinks) |
 | `has` coherente con `isValidSlug` | Coherencia puerto/servicio | todos los slugs de `listSlugs` + 14 hostiles | `has(s) === isValidSlug(s) && exists(s)` |
 | `has` con JSON roto | `has` no lee contenido | `roto.json` con `{ roto` | true |
 | `exists`/`listSlugs` con `dataDir` inexistente | `ENOENT` | ruta ausente | `listSlugs` `[]`, `exists` false |
@@ -151,7 +152,7 @@ FileDocumentRepository(dir))`; ningún test toca el disco fuera del `dataDir` in
 
 | Test | Qué prueba | Entrada | Salida esperada |
 |---|---|---|---|
-| `exists` con archivo válido | `statSync().isFile()` | `valido.json` | `true` |
+| `exists` con archivo válido | `lstatSync().isFile()` | `valido.json` | `true` |
 | `exists` inexistente | Archivo ausente | `no-existe` | `false` |
 | `exists` sobre directorio `<slug>.json` | `isFile()` falso en dir | dir `sub.json` con `dentro.json` | `false` |
 | `exists` respeta extensión exacta | Case-sensitive `.json` | `mayuscula.JSON` | `exists("mayuscula")` false |
@@ -172,7 +173,7 @@ FileDocumentRepository(dir))`; ningún test toca el disco fuera del `dataDir` in
 | slug válido y existente sigue | `NextResponse.next()` | `/d/dossier-demo`, `/d/dossier-demo/` | header `x-middleware-next: 1` | pasa |
 | slug inexistente o inválido reescribe | Rewrite a `/__no-encontrado` | `/d/no-existe`, `/d/Ronda_6`, `/d/dossier_demo`, `/d/%2e%2e%2fx` | `x-middleware-rewrite` con `/__no-encontrado` | pasa |
 | rutas fuera de `/d/:path*` | Matcher | `/`, `/otra` | next intacto | pasa |
-| URI malformado en `/d/%E0%A4%A` no lanza | **BUG** | `GET /d/%E0%A4%A` | no lanzar; `decodeURIComponent` tira `URIError` → runtime 500 | **rojo** |
+| URI malformado en `/d/%E0%A4%A` no lanza | Guardia de `decodeURIComponent` (H-A1) | `GET /d/%E0%A4%A` | no lanza; reescribe a `/__no-encontrado` | pasa |
 
 ## Pruebas de runtime
 
@@ -188,22 +189,30 @@ FileDocumentRepository(dir))`; ningún test toca el disco fuera del `dataDir` in
 | `/d/dossier-demo/` | 200 | 308 → `/d/dossier-demo` → 200 (8 cards con `-L`) |
 | `/d/..` | 404 | 200 home (0 cards): Next normaliza el path a `/` antes del proxy; sin fuga |
 | `/d/%2e%2e` | 404 | 200 home (0 cards): normalización WHATWG URL/Next a `/`; sin fuga |
-| `/d/%E0%A4%A` | 404 o 400 | **500 `Internal Server Error`** (BUG) |
+| `/d/%E0%A4%A` | 404 | 404 (fix H-A1, antes 500) |
 | `/d/dossier-demo?x=1` | 200 | 200 (8 cards) |
 | `/d/zz-invalido` (`schema: dossier.v2`) | 200 con panel | 200 con «El documento no es válido» |
 | `/d/zz-invalido/` | 200 con panel | 308 → `/d/zz-invalido` → 200 con el panel (con `-L`) |
+| `/` con `data/enlace.json` symlink a `dossier-demo.json` | no lista `enlace` | `enlace` no aparece (fix H-M1) |
+| `/d/enlace` (symlink) | 404 | 404 (fix H-M1) |
 
-## Rojos y bugs
+## Bugs y observaciones abiertas
 
-| Bug | Archivo:línea | Entrada exacta | Observado | Test que lo documenta |
-|---|---|---|---|---|
-| `decodeURIComponent` sin `try/catch` en el proxy | `src/proxy.ts:12` | `GET /d/%E0%A4%A` | `URIError: URI error` → HTTP 500 `Internal Server Error` | `proxy.edge.test.ts` · «URI malformado en /d/%E0%A4%A no lanza» (**rojo**, queda con comentario de una línea) |
+Sin rojos en la suite. Queda abierto H-M2 (MEDIO aceptado y documentado, sin cambio de código):
 
-Observaciones no rojas:
+- **H-M2 — carrera entre proxy y página:** si `data/<slug>.json` existe cuando corre `src/proxy.ts`
+  pero desaparece antes de que `d/[slug]/page.tsx` lea, `loading.tsx` ya abrió el stream y la UI
+  muestra el 404 con **HTTP 200** (soft-404). Está documentado en `README.md` raíz y en este
+  módulo; no hay test automatizado de esa ventana (requiere borrar el archivo entre ambos pasos).
 
-- `FileDocumentRepository.ts:42` · `exists(slug)` no valida el slug: con `../fuera` (`fuera.json` en el padre del `dataDir`) devuelve `true` porque `path.join` sale del directorio. No es explotable hoy porque `createDocumentsService.has` cortocircuita con `isValidSlug` antes de llamar a `exists` (y el page también usa `has`). Queda como `NOTA` en `documents.edge.test.ts` y conviene defenderlo también en el adapter.
-- `/d/..` y `/d/%2e%2e` no llegan al proxy: el parser URL de `NextRequest`/Next los resuelve a `/` (verificado también en unit: `new NextRequest("http://localhost/d/..").nextUrl.pathname === "/"`); el resultado es la home 200 sin tarjetas, no un listado de archivos.
-- `/d/dossier-demo/` y `/d/zz-invalido/`: Next responde 308 (quita la barra final) antes de la página; con `-L` termina en 200 con el contenido esperado.
+Observaciones no rojas resueltas en esta ronda: `decodeURIComponent` del proxy (H-A1), symlinks y
+validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (H-B1).
+
+- `/d/..` y `/d/%2e%2e` no llegan al proxy: el parser URL de `NextRequest`/Next los resuelve a `/`
+  (verificado también en unit: `new NextRequest("http://localhost/d/..").nextUrl.pathname === "/"`);
+  el resultado es la home 200 sin tarjetas, no un listado de archivos.
+- `/d/dossier-demo/` y `/d/zz-invalido/`: Next responde 308 (quita la barra final) antes de la página;
+  con `-L` termina en 200 con el contenido esperado.
 
 ## Cobertura de los fixes del review
 
@@ -223,6 +232,13 @@ Observaciones no rojas:
 | B6 | `components/DossierBrowser.tsx` · mensaje según `items.length` (verificado por build y runtime) |
 | B7 | `src/components/hooks/themeProvider.tsx` · defaults por props; `useTheme.tsx` curado (`THEMES` en español) (verificado por typecheck/lint/build y runtime) |
 | B8 | `src/app/globals.css` · solo encabezados cortos (verificado por lint y diff de comentarios) |
+| H-A1 | `proxy.edge.test.ts` · URI malformado no lanza; runtime `/d/%E0%A4%A` → 404 |
+| H-M1 | `documents.edge.test.ts` · symlink no listado, `exists` false, `readRaw` `not_found`; runtime `/d/enlace` → 404 |
+| H-M3 | `documents.edge.test.ts` · `exists("")`/`exists("../fuera")` false y `readRaw` `not_found`; `exists.test.ts` · slugs hostiles |
+| H-B1 | `proxy.edge.test.ts` · rewrite a `/__no-encontrado`; runtime `/d/no-existe` → 404 con la ruta reservada |
+| H-B2..H-B6 | revisión de doc contra código (`README.md`, `src/app/(dossier)/README.md`, `src/components/README.md`) |
+| H-B7 | `useTheme` devuelve `null` antes de montar; verificado por typecheck/lint/build y runtime del selector |
+| H-M2 | documentado en README raíz y del dominio; sin test automatizado |
 
 ## Qué NO está cubierto
 
@@ -232,10 +248,10 @@ Observaciones no rojas:
 - Páginas del dominio (`(dossier)/page.tsx`, `d/[slug]/page.tsx`, 404) y el proxy de punta a punta:
   cubiertos por la verificación manual de runtime con `curl` (tabla arriba), no por tests automatizados
   de HTTP; `proxy.edge.test.ts` invoca `proxy()` directo con `NextRequest`, sin servidor.
-- Proxy con URI malformado (`/d/%E0%A4%A`): queda **rojo** a propósito en `proxy.edge.test.ts`
-  documentando el 500; no hay test de integración que levante el server.
-- `FileDocumentRepository.exists` con slug que escapa del `dataDir` (`../fuera`): el puerto devuelve
-  `true`; solo lo frena `isValidSlug` en el service (documentado como `NOTA`, sin corregir el adapter).
+- Soft-404 de H-M2 (carrera archivo borrado entre proxy y lectura): la ventana no se puede reproducir
+  de forma determinista sin instrumentar el server; queda documentada en README y `bugs.md`.
+- `exists`/`readRaw` con symlinks: el test se omite con aviso si el SO no permite `symlinkSync`; en
+  Linux corre y verifica `listSlugs`/`exists`/`readRaw`.
 - Redirección 308 del trailing slash (`/d/<slug>/` → `/d/<slug>`) y normalización de `/d/..` y
   `/d/%2e%2e` a `/`: comportamiento de Next, verificado a mano, no fijado por test.
 - Componentes de `src/components/` (`ThemeSwitcher`, `useTheme`, `themeProvider`): el SSR del botón

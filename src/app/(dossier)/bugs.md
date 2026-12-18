@@ -2,239 +2,149 @@
 
 ## Hallazgos abiertos
 
-Revisión de integridad en contexto cero del refactor de arquitectura (HEAD `726742c`), contra
-`project-code-standards` (`modular-architecture.md`, `nextjs-portfolio-standards.md`),
-`Nextjs-Template/.hermes.md` y `Dossier/.hermes.md`. Los H1–H3, M1–M3 y B1–B8 del review anterior
-quedaron resueltos; abajo van los hallazgos nuevos.
+Estado tras la ronda de fixes del review de integridad en contexto cero sobre el refactor de
+arquitectura. Los H-A1, H-M1, H-M3 y H-B1..H-B7 quedaron resueltos (ver `## Resueltos`). Queda
+**H-M2** como MEDIO conocido, aceptado y documentado.
 
-Conteo: **CRÍTICO 0 · ALTO 1 · MEDIO 3 · BAJO 7**.
+Conteo: **CRÍTICO 0 · ALTO 0 · MEDIO 1 (aceptado) · BAJO 0**.
 
-### H-A1 — `decodeURIComponent` sin guardia: URI malformado da 500 en vez de 404
+### H-M2 — Carrera entre proxy y página: soft-404 con status 200 (MEDIO aceptado)
 
-- **Dónde:** `src/proxy.ts:12`
-- **Qué se rompe:** `decodeURIComponent(match[1])` lanza `URIError` con un `%` malformado. El proxy
-  no lo captura, así que un `GET /d/%E0%A4%A` termina en error de servidor (500) en vez de 404.
-- **Cómo se reproduce:** `curl -i 'http://localhost:3000/d/%E0%A4%A'`. También lo dispara el test
-  `proxy.edge.test.ts` (archivo concurrente, ver nota del worktree): `call("/d/%E0%A4%A")` lanza
-  `URIError: URI error` en `decodeURIComponent`.
-- **Impacto:** URL basura = 500 y ruido en logs; ruta pública sin validar entrada.
-- **Fix:** envolver el decode en `try/catch` y, si falla, `return NextResponse.next()` o el rewrite a
-  `/__no-encontrado` (cualquier slug que no decodifica es inválido y no existe).
-
-### H-M1 — Symlink `.json`: alcanzable en `/d/<slug>` pero invisible en `/` y en `check`
-
-- **Dónde:** `src/infrastructure/fs/FileDocumentRepository.ts:31` (`entry.isFile()` sobre `Dirent`)
-  vs `:42` (`statSync(...).isFile()`, que sigue symlinks).
-- **Qué se rompe:** `listSlugs()` ignora symlinks (`Dirent.isFile()` es false para un symlink),
-  mientras `exists()` devuelve true si el symlink apunta a un archivo. Un `data/enlace.json ->
-  dossier-demo.json` no aparece en `/`, no lo valida `bun run check` (`checkData` usa
-  `listDocuments` → `listSlugs`), pero `/d/enlace` responde 200 y renderiza el documento.
-- **Cómo se reproduce:** `ln -s dossier-demo.json data/enlace.json` → `/` no muestra `enlace`,
-  `bun run check` no lo cuenta, `curl -I http://localhost:3000/d/enlace` da 200.
-- **Impacto:** índice y validación mienten por omisión; documento accesible sin aparecer ni validarse.
-- **Fix:** decidir una política y aplicarla en los dos lados: o `await stat()` (sigue symlink) en
-  `listSlugs`, o `lstatSync(...).isFile()` en `exists()` para rechazar symlinks.
-
-### H-M2 — Carrera entre proxy y página: soft-404 con status 200
-
-- **Dónde:** `src/app/(dossier)/d/[slug]/page.tsx:15` (`has()` + `notFound()`) y
-  `src/app/(dossier)/README.md:83-84` (lo documenta como costo).
-- **Qué se rompe:** si el archivo existe cuando corre el proxy pero se borra antes de que la página
-  lea `has()`, `notFound()` se ejecuta con el stream de `loading.tsx` ya abierto: se ve 404 en la
-  UI con HTTP 200 (soft-404). La rama `invalid_slug`/`not_found` de `page.tsx:20-22` es inalcanzable
-  vía proxy salvo por esa carrera (el proxy ya reescribió cualquier slug inválido o inexistente).
-- **Cómo se reproduce:** con `bun run dev`, abrir `/d/dossier-demo` y borrar
-  `data/dossier-demo.json` en la misma ventana de milisegundos (o interponer un `sleep` en `has`);
-  la respuesta llega 200 con el `not-found.tsx`.
-- **Impacto:** estado HTTP incorrecto en una ventana chica; bots/curl ven 200.
-- **Fix:** si no se quiere la carrera, mover el chequeo a un solo lugar: leer en la página y
-  renderizar `DocumentError` con `not_found` (sin `notFound()`) cuando el proxy ya filtró, o quitar
-  `loading.tsx` de esa ruta (no recomendado por el estándar). Como mínimo, documentar el 200 en el
-  README sin llamarlo «404 real».
-
-### H-M3 — El puerto `exists()`/`readRaw()` confía en el slug; la única guardia es el service
-
-- **Dónde:** `src/infrastructure/fs/FileDocumentRepository.ts:42` y `:49` (`path.join(this.dataDir,
-  `${slug}.json`)`), `src/app/(dossier)/ports/document-repository.ts:9`.
-- **Qué se rompe:** ni el puerto ni el adapter validan el slug, y el contrato no lo dice: el adapter
-  hace `path.join` directo. `repository.exists("../fuera")` da true para un archivo fuera del
-  `dataDir` y `repository.exists("")` busca `data/.json` (demostrado en `documents.edge.test.ts`).
-  Hoy la UI está a salvo porque `documentsService.has()` corta con `isValidSlug` antes de llamar al
-  puerto, y `readDocument` también; cualquier consumidor nuevo del puerto (script, otro service,
-  test) hereda la defensa en un solo punto.
-- **Cómo se reproduce:** `node -e` con `new FileDocumentRepository(dir).exists("../archivo")` →
-  true si existe `archivo.json` junto a `dir` (lo cubre el test nuevo de `documents.edge.test.ts`).
-- **Impacto:** acoplamiento de seguridad frágil; el port no documenta la precondición.
-- **Fix:** validar en el adapter (`if (!isValidSlug(slug)) return false` / devolver `not_found`), o
-  documentar la precondición en el tipo del puerto y testear el adapter con slugs hostiles.
-
-### H-B1 — Rewrite a `/__no-encontrado`, una ruta que no existe
-
-- **Dónde:** `src/proxy.ts:15`; sin ruta `src/app/__no-encontrado/` en el árbol.
-- **Qué se rompe:** el 404 depende de que Next responda 404 para un path sin ruta. Funciona hoy
-  (verificado por el orquestador: 404), pero es un path mágico sin dueño: si alguien crea
-  `src/app/__no-encontrado/page.tsx` (o un route group equivalente), todo `/d/<slug>` inexistente
-  pasa a 200 con esa página.
-- **Cómo se reproduce:** crear `src/app/__no-encontrado/page.tsx` con `export default () => null` y
-  pedir `/d/no-existe` → 200.
-- **Impacto:** acoplamiento oculto; el README (`(dossier)/README.md:81-82`) ni siquiera nombra el
-  path, dice «reescribe a la ruta not-found».
-- **Fix:** agregar `src/app/__no-encontrado/page.tsx` que llame a `notFound()` (así el 404 es
-  explícito y el path queda reservado) y nombrarlo en el README.
-
-### H-B2 — README raíz ubica `proxy.ts` dentro de `src/app/`
-
-- **Dónde:** `README.md:156` (árbol de Arquitectura: `src/app/` → `layout.tsx`, `loading.tsx`,
-  `proxy.ts`), contra `src/proxy.ts` real (`ls src/proxy.ts`; `src/app/proxy.ts` no existe).
-- **Qué se rompe:** el mapa de archivos apunta a una ruta inexistente.
-- **Impacto:** desorienta a quien busca el proxy; contradice `(dossier)/README.md:81` (`src/proxy.ts`).
-- **Fix:** sacar `proxy.ts` del bloque `src/app/` y ponerlo al nivel de `src/` (junto a
-  `utilities/` e `infrastructure/`).
-
-### H-B3 — README raíz lista `not_found` como error posible de `bun run check`
-
-- **Dónde:** `README.md:84-85` («Los errores posibles por archivo son los mismos de `readDocument`:
-  `invalid_slug`, `invalid_json`, `invalid_document` (con sus issues), `read_error` y `not_found`»).
-- **Qué se rompe:** `checkData` parte de `listDocuments` → `listSlugs` (solo archivos presentes);
-  `not_found` solo aparece si el archivo desaparece entre `readdir` y `readFile`. En la práctica el
-  reporte no lo produce; `check.test.ts` no tiene ningún caso `not_found`.
-- **Impacto:** documenta un caso que no se puede observar en el CLI.
-- **Fix:** aclarar que `not_found` solo puede darse por carrera, o sacarlo de la lista del CLI.
-
-### H-B4 — README del dominio omite `exists` en el contrato del puerto
-
-- **Dónde:** `src/app/(dossier)/README.md:121` («El puerto (...) expone `listSlugs()` y
-  `readRaw(slug)` con `RawReadResult`») contra `ports/document-repository.ts:6-10`, que declara
-  `exists(slug: string): boolean` (y la tabla de la línea 134 sí lo lista).
-- **Qué se rompe:** la prosa contradice al código y a su propia tabla.
-- **Impacto:** quien implemente otro adapter se olvida de `exists`.
-- **Fix:** agregar `exists(slug)` y su semántica síncrona a esa frase.
-
-### H-B5 — Referencias residuales a `src/lib` y `src/dossier` en el README del dominio
-
-- **Dónde:** `src/app/(dossier)/README.md:165`, `:175`, `:212` (`src/lib/documents.ts`, `src/lib y
-  src/dossier eran dos mitades…`). `grep -rnE "src/dossier|src/lib" README.md docs/ src/` solo
-  encuentra esas tres líneas.
-- **Qué se rompe:** son menciones históricas («alternativa descartada»), no describen el árbol actual
-  y el encargo pedía que no quedaran referencias a `src/dossier`/`src/lib` en doc.
-- **Impacto:** cosmético; confunde si alguien las lee como rutas vigentes.
-- **Fix:** reescribirlas como «el service anterior en `src/lib/documents.ts` (eliminado)» o
-  directamente «el refactor anterior».
-
-### H-B6 — Tabla `## Archivos` del dominio incluye filas de tests y de docs
-
-- **Dónde:** `src/app/(dossier)/README.md:130-155` (filas `__tests__/*.test.ts`, `README.md`,
-  `tests.md`, `bugs.md`). `readme-estructura-check` exige una fila por archivo de producción (sin
-  tests); las seis secciones y los `wc -l` sí coinciden con HEAD.
-- **Qué se rompe:** incumplimiento formal de la regla 4; además la tabla envejece con cada test nuevo
-  (hoy el working tree ya tiene 2 archivos de test de más, ver nota del worktree).
-- **Impacto:** cosmético/formal.
-- **Fix:** dejar en la tabla solo archivos de producción y listar los tests en `tests.md`.
-
-### H-B7 — `useTheme` devuelve `"rosepine-dark"` cuando todavía no montó
-
-- **Dónde:** `src/components/hooks/useTheme.tsx:29-30` (`mounted && isTheme(resolvedTheme) ?
-  resolvedTheme : "rosepine-dark"`).
-- **Qué se rompe:** antes de la hidratación `theme` vale `"rosepine-dark"` aunque el tema real sea
-  `system` (claro/oscuro). El `ThemeSwitcher` se salva porque usar `mounted` en `active`, pero el
-  contrato del hook dice que `theme` es el tema actual y miente; cualquier consumidor que no mire
-  `mounted` pinta la paleta equivocada.
-- **Cómo se reproduce:** renderizar un componente cliente que muestre `useTheme().theme` en SSR:
-  sale `rosepine-dark` aunque `defaultTheme="system"`.
-- **Impacto:** UX/contrato engañoso; no rompe hoy la UI.
-- **Fix:** tipar `theme: Theme | undefined` (o `null`) mientras `!mounted`, o usar el default real
-  `"system"` sin afirmar una paleta.
-
-### Verificado sin hallazgo (con la evidencia)
-
-- **Árbol y capas:** no existen `src/dossier/`, `src/lib/`, `modules/`, `pages/`, `shared/` ni
-  `index.ts`; `find src -type f` solo muestra `(dossier)/`, `components/`, `utilities/`,
-  `infrastructure/fs/`, `app/*` y `proxy.ts`. `infrastructure/fs/FileDocumentRepository.ts:4-7` solo
-  importa el puerto; `utilities/{slug,text}.ts` no importan dominio; `grep -rn 'from "next'`
-  sobre `(dossier)/components`, `services`, `schemas.ts`, `types.ts`, `infrastructure`, `utilities`
-  no devuelve nada; `page.tsx`/`d/[slug]/page.tsx` delegan en `composition.ts` (9 líneas).
-- **Theming:** `globals.css` tiene 4 bloques `:where(.paleta, .paleta body)` con exactamente 45
-  tokens cada uno y los mismos nombres (diff de conjuntos vacío); `theming.v2.ts` `ThemeToken` = 45
-  nombres, idéntico al CSS (diff vacío); todos los colores usados en `className` existen en
-  `@theme` (`bg-destructive-soft`, `text-footer`, `bg-pressed`, `hover:bg-hover`, etc.).
-- **Layout:** `layout.tsx:13` script anti-FOUC inline en `<head>` (`:26-28`), `ThemeProvider` padre
-  directo de `<body>` (`:29-44`), `LazyMotion features={domAnimation} strict` (`:37`),
-  `suppressHydrationWarning` en `<html>` (`:24`), 4 paletas (`:33`); override de Biome
-  `noDangerouslySetInnerHtml` acotado a `src/app/layout.tsx` (`biome.json` overrides), único
-  `dangerouslySetInnerHTML` del repo.
-- **Skeletons/loading/error:** `HomePageSkeleton` y `DocumentSkeleton` no tienen `<main>` ni
-  `id="main-content"` (grep); `error.tsx` no muestra `error.message`, loguea con tag `[error]`;
-  `DocumentError` muestra mensaje genérico + issues de Zod.
-- **Datos y docs:** `git diff --stat main -- docs/schema.md examples/dossier-demo.json
-  data/dossier-demo.json` vacío (intactos respecto de `main`); `AGENTS.md` ignorado en
-  `.gitignore:9` y no trackeado (`git ls-files AGENTS.md` vacío); `scripts/check.ts` imprime
-  `OK/ERROR`, issues con `(raíz)` y sale 1 con fallas (coincide con README:77-82).
-- **Proxy (lo que sí está bien):** regex `/^\/d\/([^/]+)\/?$/` no matchea `/d/a/b` (cae a 404 de
-  Next), `%2F` decodifica a `/` → slug inválido → 404, `/d/dossier-demo/` con barra final funciona,
-  query fuera del pathname.
-
-## README contra código
-
-| Afirmación (archivo:línea) | Código/evidencia | Resultado |
-|---|---|---|
-| `README.md:156` `proxy.ts` vive en `src/app/` | `src/proxy.ts`; `src/app/proxy.ts` no existe | **no coincide** (H-B2) |
-| `README.md:176` «7 archivos de test» | HEAD: `git ls-files __tests__` = 7; working tree: 9 (2 concurrentes) | coincide con HEAD / **no** con working tree |
-| `README.md:13` lint/typecheck/test/build/check en 0 | no recorro lint/typecheck/build en esta revisión; `bun run test` hoy sale 1 por test concurrente `proxy.edge.test.ts` | (verificar) |
-| `README.md:84-85` `not_found` posible en `bun run check` | `checkData` → `listDocuments` → `listSlugs`; solo por carrera | parcial (H-B3) |
-| `README.md:180` `components.ts` expone `ThemeSwitcher`, `LazyMotion`, `domAnimation` | `src/components/components.ts:1-2` | coincide |
-| `README.md:189-190` `utilities` = `slug`, `normalizeText` | `src/utilities/slug.ts`, `src/utilities/text.ts` | coincide |
-| `README.md:154-158` layout: anti-FOUC en `<head>`, `ThemeProvider` padre de `body`, `LazyMotion` | `layout.tsx:13,26-28,29-44,37` | coincide |
-| `README.md:223-225` `loading.tsx` sin `<main>`; 404 vía proxy con `has` | skeletons sin `main`; `proxy.ts:13` | coincide |
-| `README.md:134-137` 4 paletas, `defaultTheme="system"`, anti-FOUC inline | `layout.tsx:13,31-34`; `themeProvider.tsx:6-20` | coincide |
-| `README.md:229-231` stack (React 19, Next 16, motion 14, next-themes, Zod, Bun, Biome) | `package.json` | coincide |
-| `README.md:234-243` comandos `dev/build/start/lint/typecheck/test/check` | `package.json:scripts` + `scripts/check.ts` | coincide |
-| `src/components/README.md` seis secciones `##` y tabla `## Archivos` con `wc -l` | `grep -c '^## '` = 6; `wc -l` de los 12 archivos coincide (2/3/50/25/37/154/3/3/11/29/39/156) | coincide |
-| `src/components/README.md:7-9` no define tokens, todo sale de `globals.css` | `ThemeSwitcher.tsx:18,37-38`, `SkeletonPulse.tsx:8` usan solo utilities de `@theme` | coincide |
-| `src/components/README.md:17-18` no aporta primitivas sin uso (`SectionReveal`, `BackgroundFX`, …) | `animations/Animations.tsx` (3 líneas) solo re-exporta `domAnimation`/`LazyMotion` | coincide |
-| `src/components/README.md:78-80` `"use client"` en `themeProvider`, `useTheme`, `ThemeSwitcher`, `Animations` | `grep -rln '"use client"' src` los lista a los 4 (+ `error.tsx`, `DossierBrowser`, `FilterBar`) | coincide |
-| `src/components/README.md:81-83` `theming.v2.ts` con `ThemeToken` de 45 tokens = `globals.css` | diff de conjuntos ThemeToken vs bloques de paleta: vacío | coincide |
-| `src/components/README.md:100` `README.md` 156 líneas | `wc -l` = 156 | coincide |
-| `src/app/(dossier)/README.md` seis secciones `##` | `grep -c '^## '` = 6 | coincide |
-| `src/app/(dossier)/README.md:130-155` tabla `## Archivos` con `wc -l` | HEAD: todos coinciden (260/113/10/139/50/9/143/109/58/57/44/68/34/5/102/568/121/181/109/247/212/230/182/182); working tree: `documents.edge.test.ts` 364 y faltan `exists.test.ts`/`proxy.edge.test.ts` | coincide con HEAD / **no** con working tree |
-| `src/app/(dossier)/README.md:130-155` filas de tests y docs en `## Archivos` | regla 4 (`readme-estructura-check`): solo producción | parcial (H-B6) |
-| `src/app/(dossier)/README.md:47-54` `has(slug)` = `isValidSlug` + `statSync().isFile()`, síncrono | `documents-service.ts:16-18`, `FileDocumentRepository.ts:40-46` | coincide |
-| `src/app/(dossier)/README.md:121-122` puerto expone `listSlugs()` y `readRaw(slug)` | `ports/document-repository.ts:6-10` también declara `exists` | parcial (H-B4) |
-| `src/app/(dossier)/README.md:130-137` `ports/document-repository.ts` 10 líneas expone `exists` | `wc -l` = 10; `exists` en :9 | coincide |
-| `src/app/(dossier)/README.md:81-82` «reescribe a la ruta not-found» | `proxy.ts:15` reescribe a `/__no-encontrado`, que no es una ruta | parcial (H-B1) |
-| `src/app/(dossier)/README.md:83-84` carrera proxy→lectura da status 200 | `d/[slug]/page.tsx:15,20-22`; documentado, pero el README llama «404 real» al flujo | parcial (H-M2) |
-| `src/app/(dossier)/README.md:165,175,212` menciona `src/lib` / `src/dossier` | `ls` no existen; grep solo esas 3 líneas | parcial (H-B5) |
-| `src/app/(dossier)/README.md:14-15` adapter en infra, sin Next en components | `grep` de imports `next` en components/services/infra/utilities: vacío | coincide |
-| `src/app/(dossier)/README.md:50-51` `exists` true para archivo regular | `FileDocumentRepository.ts:42` `statSync().isFile()` | coincide (symlinks: H-M1) |
-| `src/app/(dossier)/tests.md:6` «7 archivos, 90 tests» | HEAD: 7 archivos; mi corrida: 9 archivos, 114 tests, 1 fail (concurrentes) | coincide con HEAD / **no** con working tree |
-| `src/app/(dossier)/tests.md:12` solo `documents.test.ts` lee `data/dossier-demo.json` | `grep` data/dossier-demo: solo `documents.test.ts` (`schema.test.ts` lee `examples/dossier-demo.json`) | coincide |
-| `src/app/(dossier)/tests.md:162-182` qué no está cubierto (render, proxy, `read_error`, EACCES) | `proxy.edge.test.ts` y `exists.test.ts` concurrentes cubren proxy/exists; el resto sigue sin test | parcial (working tree) |
-| `docs/README.md` índice: 2 `##` (Contenido, Comandos) | es índice, no README de módulo; links a `schema.md`, `screenshot.png`, READMEs existen | coincide / 6 secciones no aplica |
-| `docs/README.md:30` «7 archivos, 90 tests» | igual que `tests.md:6` | coincide con HEAD / **no** working tree |
-| `docs/schema.md`, `examples/dossier-demo.json`, `data/dossier-demo.json` sin cambios vs `main` | `git diff --stat main -- …` vacío | coincide |
-| `.gitignore:9` `AGENTS.md` ignorado y no trackeado | `git check-ignore -v AGENTS.md`; `git ls-files AGENTS.md` vacío | coincide |
-| `biome.json` override `noDangerouslySetInnerHtml` solo en `src/app/layout.tsx` | `biome.json` overrides (1 entrada); único `dangerouslySetInnerHTML` en `layout.tsx:27` | coincide |
-
-### Nota de integridad del worktree (cambios ajenos durante la revisión)
-
-Al empezar la revisión el worktree estaba limpio en `726742c`. Durante la revisión otro proceso
-escribió en este mismo worktree sin ser este review:
-
-- `?? src/app/(dossier)/__tests__/exists.test.ts` (171 líneas, 13 tests)
-- `?? src/app/(dossier)/__tests__/proxy.edge.test.ts` (test que documenta H-A1 y **falla** con
-  `URIError`)
-- ` M src/app/(dossier)/__tests__/documents.edge.test.ts` (+117 líneas, bloque `exists, has y
-  listSlugs con nombres raros`)
-- ` M src/app/(dossier)/tests.md`
-
-Consecuencia: `bun run test` salió **1** (113 pass, 1 fail; 114 tests en 9 archivos) y
-`git status --short` no muestra solo `bugs.md`. En HEAD `726742c` la suite commiteada es de 7
-archivos (247 líneas en `documents.edge.test.ts`) y el único archivo que este review tocó es
-`src/app/(dossier)/bugs.md`. No se verificaron `bun run lint`, `bun run typecheck` ni `bun run build`
-en esta revisión; no se levantó servidor para el 500 de H-A1 (se comprobó con el test de proxy).
+- **Dónde:** `src/app/(dossier)/d/[slug]/page.tsx` (`has()` + `notFound()`), `src/proxy.ts` y
+  `d/[slug]/loading.tsx`.
+- **Qué pasa:** si `data/<slug>.json` existe cuando corre el proxy pero se borra antes de que la
+  página lea, `notFound()` se ejecuta con el stream de `loading.tsx` ya abierto: la UI muestra el
+  **404 con HTTP 200** (soft-404).
+- **Por qué se acepta:** la ventana dura milisegundos entre dos chequeos locales del mismo archivo;
+  evitarla exigiría quitar `loading.tsx` (contra el estándar de skeletons) o `dynamicParams = false`
+  (exigiría rebuild por cada documento). La limitación queda documentada en `README.md` raíz
+  (bullet de carga y movimiento) y en `src/app/(dossier)/README.md` (errores de render y decisión
+  «404 real con `loading.tsx` vía `proxy.ts`»).
+- **Estado:** abierto MEDIO aceptado; el flujo no se anuncia como 404 real sin ese matiz.
 
 ---
 
-## Resueltos
+## Resueltos de la ronda de fixes
+
+### H-A1 — `decodeURIComponent` sin guardia: URI malformado daba 500 (ALTO)
+
+- **Causa:** `decodeURIComponent(match[1])` sin `try/catch` lanzaba `URIError` con un `%` malformado
+  y el proxy no lo capturaba.
+- **Comportamiento anterior:** `GET /d/%E0%A4%A` caía en 500 `Internal Server Error`.
+- **Comportamiento nuevo:** el decode va en `try/catch` y, si falla, el proxy reescribe a
+  `/__no-encontrado` (un slug que no decodifica es inválido); el runtime responde 404.
+- **Fix:** `src/proxy.ts` (`notFoundRewrite` reutilizado en la guardia).
+- **Test que lo cubre:** `__tests__/proxy.edge.test.ts` · «URI malformado en /d/%E0%A4%A no lanza»
+  (verde); runtime `/d/%E0%A4%A` → 404.
+
+### H-M1 — Symlink `.json`: alcanzable por URL pero invisible en `/`, `check` y `exists` (MEDIO)
+
+- **Causa:** `listSlugs()` usaba `Dirent.isFile()` (excluye symlinks) mientras `exists()` usaba
+  `statSync().isFile()` (sigue el symlink): `data/enlace.json -> dossier-demo.json` no aparecía en
+  `/` ni en `check`, pero `/d/enlace` respondía 200.
+- **Comportamiento anterior:** índice y validación lo omitían; la página lo servía.
+- **Comportamiento nuevo:** política única de **rechazar symlinks**: `exists()` usa
+  `lstatSync(filePath).isFile()` y `readRaw()` verifica con `lstat` que sea archivo regular antes de
+  `readFile` (si no, `not_found`); `listSlugs()` sigue con `Dirent.isFile()` (ya los excluye).
+- **Fix:** `src/infrastructure/fs/FileDocumentRepository.ts` (`isRegularFile` con `lstatSync`).
+- **Test que lo cubre:** `__tests__/documents.edge.test.ts` · describe «symlinks rechazados por
+  politica unica» (`listSlugs` no lo lista, `exists("enlace")` false, `readRaw("enlace")`
+  `not_found`; se omite con aviso si el SO no permite `symlinkSync`); runtime con
+  `data/enlace.json` real: `/` no lo lista y `/d/enlace` → 404.
+
+### H-M3 — El puerto `exists()`/`readRaw()` confiaba en el slug (MEDIO)
+
+- **Causa:** el adapter hacía `path.join(this.dataDir, `${slug}.json`)` sin validar el slug: el
+  contrato no lo documentaba y `exists("../fuera")` devolvía true si existía un `.json` fuera del
+  `dataDir`; `exists("")` buscaba `data/.json`. La UI estaba a salvo solo por `isValidSlug` en el
+  service.
+- **Comportamiento anterior:** defensa en profundidad ausente en el adapter.
+- **Comportamiento nuevo:** `exists()` y `readRaw()` validan el slug con `isValidSlug` de
+  `@/utilities/slug` y devuelven `false` / `{ ok: false, error: "not_found" }` si no es válido
+  (misma regla, importada de `src/utilities/slug.ts`, sin duplicarla).
+- **Fix:** `src/infrastructure/fs/FileDocumentRepository.ts`.
+- **Test que lo cubre:** `__tests__/documents.edge.test.ts` · `exists("")` y `exists("../fuera")`
+  false, `readRaw("../fuera")` `not_found`, `exists` solo acepta slugs válidos con archivo real;
+  `__tests__/exists.test.ts` · slugs hostiles y traversal en el puerto.
+
+### H-B1 — Rewrite a `/__no-encontrado`, una ruta que no existía (BAJO)
+
+- **Causa:** el 404 dependía de que Next respondiera 404 para un path mágico sin dueño.
+- **Comportamiento anterior:** si alguien creaba `src/app/__no-encontrado/page.tsx` como componente
+  vacío, todo `/d/<slug>` inexistente pasaba a 200.
+- **Comportamiento nuevo:** existe `src/app/__no-encontrado/page.tsx`, que llama a `notFound()`; el
+  path del rewrite queda reservado, el 404 es explícito y está nombrado en
+  `src/app/(dossier)/README.md` y en el árbol del README raíz.
+- **Fix:** `src/app/__no-encontrado/page.tsx` + documentación.
+- **Test que lo cubre:** `__tests__/proxy.edge.test.ts` · rewrite a `/__no-encontrado`; runtime
+  `/d/no-existe` → 404 con la ruta reservada.
+
+### H-B2 — README raíz ubicaba `proxy.ts` dentro de `src/app/` (BAJO)
+
+- **Causa:** el árbol listaba `proxy.ts` en el bloque de `src/app/`.
+- **Comportamiento anterior:** el mapa apuntaba a una ruta inexistente (`src/app/proxy.ts`).
+- **Comportamiento nuevo:** `proxy.ts` aparece al nivel de `src/`, junto a `utilities/` e
+  `infrastructure/`; `src/app/` solo lista lo que vive ahí.
+- **Fix:** `README.md` (árbol de Arquitectura).
+- **Test que lo cubre:** revisión de doc contra `src/proxy.ts` real.
+
+### H-B3 — README raíz listaba `not_found` como error posible de `bun run check` (BAJO)
+
+- **Causa:** el README incluía `not_found` en la lista de errores del CLI.
+- **Comportamiento anterior:** documentaba un caso que el CLI no produce (`checkData` parte de
+  `listDocuments` → `listSlugs`, solo archivos presentes).
+- **Comportamiento nuevo:** la lista queda en `invalid_slug`, `invalid_json`, `invalid_document` y
+  `read_error`, con la aclaración de que `not_found` solo podría darse por una carrera entre
+  `readdir` y `readFile`.
+- **Fix:** `README.md` (sección de validación).
+- **Test que lo cubre:** `__tests__/check.test.ts` (no hay caso `not_found`) y revisión de doc.
+
+### H-B4 — README del dominio omitía `exists` en el contrato del puerto (BAJO)
+
+- **Causa:** la prosa decía que el puerto expone solo `listSlugs()` y `readRaw(slug)`.
+- **Comportamiento anterior:** contradecía a `ports/document-repository.ts` y a la tabla de archivos.
+- **Comportamiento nuevo:** la prosa describe `listSlugs()`, `readRaw(slug)` con `RawReadResult` y
+  `exists(slug): boolean` síncrono (archivo regular vía `lstat`, sin seguir symlinks), y que el
+  adapter valida el slug con `isValidSlug` en `exists`/`readRaw`.
+- **Fix:** `src/app/(dossier)/README.md` (sección Cómo lo consume otro módulo).
+- **Test que lo cubre:** revisión de doc contra `ports/document-repository.ts`.
+
+### H-B5 — Referencias residuales a los módulos anteriores en el README del dominio (BAJO)
+
+- **Causa:** tres líneas de «alternativa descartada» nombraban los módulos previos al refactor como
+  si fueran rutas vigentes.
+- **Comportamiento anterior:** la doc mostraba paths inexistentes.
+- **Comportamiento nuevo:** se reescribieron como «el service anterior al refactor (eliminado)» y
+  «los dos módulos anteriores (eliminados en el refactor)», sin dejar rutas falsas vigentes.
+- **Fix:** `src/app/(dossier)/README.md` (tres líneas de Decisiones).
+- **Test que lo cubre:** `grep` de las rutas de los módulos anteriores en `README.md`, `docs/` y `src/` sin resultados.
+
+### H-B6 — Tabla `## Archivos` del dominio con filas de tests y docs (BAJO)
+
+- **Causa:** la tabla listaba `__tests__/*.test.ts`, `README.md`, `tests.md` y `bugs.md`.
+- **Comportamiento anterior:** incumplía la regla de tabla solo con archivos de producción y
+  envejecía con cada test nuevo.
+- **Comportamiento nuevo:** `## Archivos` lista solo los 14 archivos de producción del dominio con
+  `wc -l` real, y los tests viven en `tests.md` (9 archivos). `src/components/README.md` también
+  queda solo con producción (sin fila de `README.md`), con `wc -l` verificados.
+- **Fix:** `src/app/(dossier)/README.md`, `src/components/README.md`.
+- **Test que lo cubre:** recuento automático de filas contra `wc -l` (0 mismatch).
+
+### H-B7 — `useTheme` devolvía `"rosepine-dark"` antes de montar (BAJO)
+
+- **Causa:** el fallback del hook era `"rosepine-dark"` cuando `mounted` era false.
+- **Comportamiento anterior:** el contrato afirmaba una paleta aunque el tema real fuera `system`
+  (claro/oscuro); `ThemeSwitcher` se salvaba por usar `mounted`.
+- **Comportamiento nuevo:** `useTheme()` devuelve `theme: Theme | null`, con `null` hasta que
+  `mounted` es true (no afirma paleta); `ThemeSwitcher` sigue usando `mounted` para el estado
+  activo y no cambia su render.
+- **Fix:** `src/components/hooks/useTheme.tsx` y `src/components/README.md` (contrato del hook).
+- **Test que lo cubre:** typecheck/lint/build y runtime del selector («Cambiar paleta» en `/`).
+
+---
+
+## Resueltos del refactor base
+
 
 ### H1 — `listDocuments` oculta los `.json` con slug inválido
 
@@ -406,4 +316,9 @@ en esta revisión; no se levantó servidor para el 500 de H-A1 (se comprobó con
   `fit`).
 - `read_error` e `invalid_json` devuelven mensaje genérico al usuario; el detalle crudo va a
   `console.error("[documents] ...", detail)` en el server. Los `issues` de Zod siguen visibles.
-- Sin push ni merge.
+- Adapter: `lstatSync().isFile()` en `exists` y pre-check en `readRaw` (symlinks rechazados);
+  `isValidSlug` en `exists`/`readRaw`; `listSlugs` con `Dirent.isFile()`.
+- Proxy: `decodeURIComponent` en `try/catch` con rewrite a `/__no-encontrado`; la ruta existe en
+  `src/app/__no-encontrado/page.tsx` y llama a `notFound()`.
+- Suite: 9 archivos, 115 tests, 0 fail; `bun run typecheck`, `bun run lint`, `bun run build` y
+  `bun run check` en 0. Sin push ni merge.

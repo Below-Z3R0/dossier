@@ -174,7 +174,7 @@ src/app/                  Next.js 16 (App Router)
       DossierBrowser.tsx  islote con estado: filtros, useMemo y estados vacíos
       DossierDocument.tsx encabezado (con backHref opcional), browser y pie
       DocumentError.tsx   panel de documento inválido con issues
-    __tests__/            7 archivos de test
+    __tests__/            9 archivos de test
     README.md             doc del módulo (contrato, archivos, decisiones)
     tests.md / bugs.md    casos de test y registro de bugs
 src/components/

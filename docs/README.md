@@ -27,6 +27,6 @@ bun run build        # build de producción
 bun run start        # sirve el build en http://localhost:3000
 bun run lint         # Biome check
 bun run typecheck    # tsc --noEmit
-bun run test         # bun test (7 archivos, 90 tests)
+bun run test         # bun test (9 archivos, 115 tests)
 bun run check        # valida data/*.json contra dossier.v1 (exit 1 si algo falla)
 ```
