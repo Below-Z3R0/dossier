@@ -1,4 +1,4 @@
-import { statSync } from "node:fs";
+import { lstatSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type {
@@ -17,11 +17,23 @@ function errorCode(error: unknown): string | undefined {
   return undefined;
 }
 
+function isRegularFile(filePath: string): boolean {
+  try {
+    return lstatSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
 export class FileDocumentRepository implements DocumentRepository {
   private readonly dataDir: string;
 
   constructor(dataDir: string) {
     this.dataDir = dataDir;
+  }
+
+  private filePath(slug: string): string {
+    return path.join(this.dataDir, `${slug}.json`);
   }
 
   async listSlugs(): Promise<string[]> {
@@ -38,15 +50,14 @@ export class FileDocumentRepository implements DocumentRepository {
   }
 
   exists(slug: string): boolean {
-    try {
-      return statSync(path.join(this.dataDir, `${slug}.json`)).isFile();
-    } catch {
-      return false;
-    }
+    return isRegularFile(this.filePath(slug));
   }
 
   async readRaw(slug: string): Promise<RawReadResult> {
-    const filePath = path.join(this.dataDir, `${slug}.json`);
+    const filePath = this.filePath(slug);
+    if (!isRegularFile(filePath)) {
+      return { ok: false, error: "not_found" };
+    }
     try {
       const raw = await readFile(filePath, "utf8");
       return { ok: true, raw };

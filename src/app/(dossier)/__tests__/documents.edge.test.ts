@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { symlinkSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -354,5 +355,49 @@ describe("documents.edge · exists, has y listSlugs con nombres raros", () => {
     const missing = new FileDocumentRepository(path.join(root, "no-existe"));
     expect(await missing.listSlugs()).toEqual([]);
     expect(missing.exists("valido")).toBe(false);
+  });
+});
+
+describe("documents.edge · symlinks rechazados por politica unica", () => {
+  let symDir: string;
+  let symRepo: FileDocumentRepository;
+
+  beforeAll(async () => {
+    symDir = await mkdtemp(path.join(os.tmpdir(), "dossier-symlink-"));
+    await writeFile(
+      path.join(symDir, "valido.json"),
+      JSON.stringify(validDocument),
+    );
+    symRepo = new FileDocumentRepository(symDir);
+  });
+
+  afterAll(async () => {
+    await rm(symDir, { recursive: true, force: true });
+  });
+
+  test("listSlugs no lo lista, exists false y readRaw not_found", async () => {
+    let linked = false;
+    try {
+      symlinkSync(
+        path.join(symDir, "valido.json"),
+        path.join(symDir, "enlace.json"),
+      );
+      linked = true;
+    } catch {
+      linked = false;
+    }
+    if (!linked) {
+      console.log("symlink no soportado por el SO: test omitido");
+      return;
+    }
+
+    const slugs = await symRepo.listSlugs();
+    expect(slugs).toContain("valido");
+    expect(slugs).not.toContain("enlace");
+    expect(symRepo.exists("enlace")).toBe(false);
+    expect(await symRepo.readRaw("enlace")).toEqual({
+      ok: false,
+      error: "not_found",
+    });
   });
 });
