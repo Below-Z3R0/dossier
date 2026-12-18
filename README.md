@@ -82,7 +82,8 @@ Recorre todos los `data/*.json` con la misma lógica que la app (`listDocuments`
   documentos («No hay documentos en data/»). Un fallo no corta el listado de los demás.
 
 Los errores posibles por archivo son los mismos de `readDocument`: `invalid_slug`, `invalid_json`,
-`invalid_document` (con sus issues), `read_error` y `not_found`.
+`invalid_document` (con sus issues) y `read_error`. `not_found` no aparece en la práctica: solo
+podría darse por una carrera entre `readdir` y `readFile` (el archivo desaparece en el medio).
 
 ## El esquema
 
