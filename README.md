@@ -3,10 +3,13 @@
 Un visor de documentos hecho con React y Next.js sobre archivos JSON: el agente escribe un JSON,
 la app lo muestra. Cambiar el dato es cambiar el archivo, y la página se actualiza al recargar.
 
+![Índice de Dossier en tema oscuro](docs/screenshot.png)
+
 > **Estado:** fase 1 y fase 2 completas. La app corre con Bun, lista los documentos de `data/` en
 > `/`, renderiza cada uno en `/d/<slug>` y valida contra `dossier.v1` con Zod. `bun run check`
-> valida todos los `data/*.json` y sale con código 1 si alguno falla. `bun run lint`,
-> `bun run typecheck`, `bun run test`, `bun run build` y `bun run check` salen en 0.
+> valida todos los `data/*.json` y sale con código 1 si alguno falla. Tema con 4 paletas y selector
+> en la barra superior. `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build` y
+> `bun run check` salen en 0.
 
 ## Cómo funciona
 
@@ -17,16 +20,67 @@ data/<slug>.json  →  app Next.js (lee el archivo en el servidor en cada reques
 1. El agente escribe o actualiza `data/<slug>.json` (validado contra `dossier.v1`).
 2. `bun install` y después `bun run dev` (o `bun run build && bun run start`) sirve la app en
    `localhost:3000`.
-3. `/` lista los documentos: título, subtítulo, cantidad de fichas y fecha. Los `.json` que no
-   validan aparecen con su error; los nombres que no cumplen `/^[a-z0-9-]+$/` también se listan con
-   el error `invalid_slug` en vez de desaparecer.
-4. `/d/<slug>` muestra encabezado, filtros, búsqueda y fichas. Si se cambia el JSON, al recargar
-   ya está lo nuevo: **no hay paso de build por documento**. Un slug inválido o inexistente da 404;
-   un JSON que existe pero no valida, o un archivo ilegible (`read_error`), muestra un panel con el
-   error y sus issues de Zod.
+3. `/` lista los documentos: título, subtítulo, cantidad de fichas y fecha, en tarjetas ordenadas
+   por slug. Los `.json` que no validan aparecen con su error; los nombres que no cumplen
+   `/^[a-z0-9-]+$/` también se listan con el error `invalid_slug` en vez de desaparecer.
+4. `/d/<slug>` muestra encabezado, filtros, búsqueda y fichas, con el link «← Volver a dossiers»
+   arriba a la izquierda. Si se cambia el JSON, al recargar ya está lo nuevo: **no hay paso de
+   build por documento**. Un slug inválido o inexistente da 404; un JSON que existe pero no valida,
+   o un archivo ilegible (`read_error`), muestra un panel con el error, sus issues de Zod y el link
+   de vuelta.
+
+**`data/` admite varios dossiers: un `.json` por dossier.** No hay índice central ni orden manual:
+cada archivo `data/<slug>.json` es un documento independiente y el slug es el nombre del archivo
+(minúsculas, números y guiones). `/` lista todos los que haya; agregar uno es copiar un JSON a
+`data/` y recargar.
 
 Es el mismo gesto que cambiarle el contenido a un portfolio: los datos viven en archivos, la
 presentación es fija y reutilizable.
+
+## Cómo escribir un documento
+
+1. Escribí el JSON en `data/<slug>.json`, con `schema: "dossier.v1"` y `meta` (`title`, `lang` y
+   `generated_at` son obligatorios). El slug tiene que cumplir `/^[a-z0-9-]+$/`.
+2. Corré `bun run check` hasta ver `OK <slug>.json — <título> (N fichas)`. Si algo falla, el
+   comando imprime el archivo, el campo (`path`) y el mensaje de cada issue y sale con código 1.
+3. Levantá la app con `bun run dev`.
+4. Abrí `http://localhost:3000/d/<slug>`. Para ver la lista de todos los dossiers, abrí `/`.
+
+JSON mínimo válido (`data/tres-opciones.json`):
+
+```json
+{
+  "schema": "dossier.v1",
+  "meta": {
+    "title": "Tres opciones",
+    "lang": "es",
+    "generated_at": "2026-11-30"
+  },
+  "items": [{ "id": "a", "title": "Opción A" }]
+}
+```
+
+El contrato completo está en [`docs/schema.md`](docs/schema.md); el ejemplo con todas las secciones,
+en [`examples/dossier-demo.json`](examples/dossier-demo.json).
+
+## Validación: `bun run check`
+
+```bash
+bun run check
+```
+
+Recorre todos los `data/*.json` con la misma lógica que la app (`listDocuments` → Zod
+`dossier.v1`), sin duplicar reglas:
+
+- Una línea `OK <archivo> — <título> (N fichas)` por documento válido.
+- `ERROR <archivo> — <error>: <mensaje>` por archivo con problema, con una línea
+  `  - <campo>: <mensaje>` por cada issue (el campo vacío se muestra como `(raíz)`).
+- Resumen final `N válido(s), M con error`.
+- Código de salida **1** si hay al menos una falla y **0** si todo valida o si `data/` no tiene
+  documentos («No hay documentos en data/»). Un fallo no corta el listado de los demás.
+
+Los errores posibles por archivo son los mismos de `readDocument`: `invalid_slug`, `invalid_json`,
+`invalid_document` (con sus issues), `read_error` y `not_found`.
 
 ## El esquema
 
@@ -73,32 +127,53 @@ La especificación completa —reglas de filtrado, tonos, límites y versionado�
 [`docs/schema.md`](docs/schema.md). El ejemplo con todas las secciones:
 [`examples/dossier-demo.json`](examples/dossier-demo.json), copiado a `data/dossier-demo.json`.
 
+## Temas
+
+Cuatro paletas con los tokens de `src/app/globals.css`: **Claro**, **Oscuro**, **Rosepine oscuro**
+y **Rosepine claro**. El tema inicial sigue al sistema (`defaultTheme="system"`), el script
+anti-FOUC aplica la clase antes del primer pintado y la elección se guarda en `localStorage`.
+
+El selector está en la barra superior de todas las páginas (`/` y `/d/<slug>`), a la derecha: un
+botón «Cambiar paleta» (`aria-label`, `aria-expanded`) que despliega las 4 opciones con
+`aria-pressed` en la activa y se cierra al elegir. Vive en `src/components/` (el hook
+`useTheme.tsx` y el átomo `ThemeSwitcher.tsx`); `src/dossier/` no importa `next-themes` ni Next.
+Todos los estilos salen de tokens (`bg-card`, `border-border`, `text-foreground`, `hover:bg-hover`,
+`bg-pressed`, `bg-popover`).
+
 ## Arquitectura
 
 ```
 data/                     documentos fuente (un JSON por documento)
 examples/                 ejemplo de referencia
+scripts/
+  check.ts                CLI de bun run check (una línea por archivo + resumen)
 src/app/                  Next.js 16 (App Router)
-  layout.tsx              tema (4 paletas + system), anti-FOUC, metadata
-  page.tsx                índice: lista los documentos de data/
+  layout.tsx              tema (4 paletas + system), anti-FOUC, barra con selector, metadata
+  page.tsx                índice: lista los documentos de data/ en tarjetas
   d/[slug]/page.tsx       lee data/<slug>.json en cada request, valida y renderiza
   not-found.tsx           404 con link al índice
   error.tsx               límite de error de cliente
   globals.css             tokens de Tailwind v4 y las 4 paletas
+src/components/
+  hooks/themeProvider.tsx envuelve next-themes con las 4 paletas y default "system"
+  hooks/useTheme.tsx      hook tipado: Theme, THEMES (labels en español), useTheme()
+  atoms/ThemeSwitcher.tsx botón + menú de paletas con tokens
 src/dossier/              componentes puros, validación y lógica (sin imports de Next)
   schema.ts               validación Zod de dossier.v1
   search.ts               normalización, filtrado por facetas y búsqueda
   tones.ts                clases de tono neutral/good/warn/bad
-  document.tsx            encabezado, browser y pie
+  document.tsx            encabezado (con backHref opcional), browser y pie
   browser.tsx             islote con estado: filtros, useMemo y estados vacíos
   filters.tsx             controles nativos (botones aria-pressed, select, input search)
   card.tsx                ficha completa
 src/lib/
   documents.ts            readDocument/listDocuments con fs y slugs seguros
   check.ts                checkDataDir: recorre data/ y devuelve válidos y fallas
-scripts/
-  check.ts                CLI de bun run check (una línea por archivo + resumen)
-src/components/hooks/     themeProvider (next-themes)
+  README.md               doc del módulo (contrato, archivos, decisiones)
+  tests.md / bugs.md      casos de test y registro de bugs
+docs/
+  schema.md               contrato dossier.v1
+  screenshot.png          captura del índice
 ```
 
 - **Componentes sin lógica de negocio.** Reciben el documento validado y lo dibujan; filtrar es una
@@ -112,20 +187,18 @@ src/components/hooks/     themeProvider (next-themes)
   cada `.json` (los nombres inválidos con `invalid_slug`), y `readDocument` distingue
   `invalid_slug`, `not_found` (incluye `EISDIR`/`ENOTDIR`), `invalid_json`, `invalid_document` y
   `read_error`.
+- **Validación previa desde la terminal.** `checkDataDir` (`src/lib/check.ts`) usa `listDocuments`
+  y devuelve `{ total, valid, documents, failures }`; `scripts/check.ts` es la capa delgada que
+  imprime y decide el código de salida. `checkDataDir` no imprime ni llama a `process.exit`.
 - **Reglas del schema que protegen la UI.** Fecha calendario real, `id` de ficha/faceta
   `/^[A-Za-z0-9_-]+$/`, `options: []` solo en `select`, `all_label` solo en `segmented`, `"all"`
   reservado como centinela (no vale como opción ni como valor de item), claves `__proto__`,
   `constructor` y `prototype` rechazadas, y `href` http/https con host normalizado.
 - **Los datos no llevan HTML.** Todo string se renderiza como texto de React; sin
   `dangerouslySetInnerHTML` ni `innerHTML`.
-- **Validación previa desde la terminal.** `bun run check` recorre `data/*.json` con la misma
-  lógica que la app (`listDocuments` → Zod `dossier.v1`) y no duplica reglas: imprime
-  `OK <archivo> — <título> (N fichas)` por documento válido y `ERROR <archivo> — <error>:
-  <mensaje>` con una línea por issue (`path`: mensaje) para los que fallan. Cierra con
-  `N válido(s), M con error`. Sale con código 1 si hay al menos una falla y 0 si todo valida (o
-  si `data/` no tiene documentos, con el mensaje «No hay documentos en data/»). Un fallo no corta
-  el listado de los demás. `checkDataDir` no imprime ni llama a `process.exit`: el CLI es la
-  capa delgada y los tests pueden usarlo directo.
+- **Vuelta al índice siempre.** `DossierDocument` acepta `backHref` opcional y dibuja «← Volver a
+  dossiers» como ancla HTML (sin Next dentro de `src/dossier/`); `/d/[slug]` lo pasa como `/` y el
+  panel de error usa `next/link`.
 
 ## Stack
 
@@ -158,9 +231,10 @@ repo sigue siendo desplegable con `next build` si hiciera falta, pero no es el c
 |---|---|
 | 0 · contrato | `docs/schema.md` + `examples/dossier-demo.json` — **hecho** |
 | 1 · renderer | `src/dossier/*`, `/d/[slug]` leyendo `data/`, validación con Zod — **hecho** |
-| 2 · índice y carga | tarjetas en `/` (título, subtítulo, fichas, fecha, orden por slug) + `bun run check` que valida todos los JSON y sale con código 1 si alguno falla — **hecho** |
-| 3 · caso real | migrar un dossier existente al esquema y comparar |
-| 4 · layouts | `table` y `timeline` como campos opcionales nuevos (sin romper v1) |
+| 2 · índice y carga | tarjetas en `/` (título, subtítulo, fichas, fecha, orden por slug), selector de 4 paletas, link «Volver a dossiers», `bun run check` — **hecho** |
+| 3 · caso real | migrar un dossier existente al esquema y comparar — pendiente |
+| 4 · layouts | `table` y `timeline` como campos opcionales nuevos (sin romper v1) — pendiente |
+| cierre · skill | skill `dossier-json` (JSON → componentes); cada perfil instala su copia de Dossier en su capa agente, así los datos y cambios de un perfil no tocan a otro — pendiente |
 
 ## Otros proyectos
 
@@ -168,4 +242,4 @@ Más trabajo en [el portfolio](https://github.com/Below-Z3R0).
 
 ## Licencia
 
-Sin licencia definida todavía.
+MIT — ver [`LICENSE`](LICENSE). Copyright (c) 2026 Below-Z3R0.
