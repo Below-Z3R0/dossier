@@ -119,9 +119,11 @@ const report = await documentsService.checkData();
 - `createDocumentsService(repository)` devuelve `{ has, readDocument, listDocuments, checkData }`;
   los tests inyectan `new FileDocumentRepository(dir)` con un `mkdtemp` y no dependen del `data/`
   real salvo el caso del demo.
-- El puerto (`ports/document-repository.ts`) expone `listSlugs()` y `readRaw(slug)` con
-  `RawReadResult`; `src/infrastructure/fs/FileDocumentRepository.ts` es el adapter sobre
-  `node:fs/promises` y solo importa ese puerto.
+- El puerto (`ports/document-repository.ts`) expone `listSlugs()` (slugs de los `.json` regulares),
+  `readRaw(slug)` con `RawReadResult` (`ok` con `raw`, `not_found` o `read_error` con `detail`) y
+  `exists(slug): boolean` síncrono (archivo regular vía `lstat`, sin seguir symlinks). El adapter
+  `src/infrastructure/fs/FileDocumentRepository.ts` (sobre `node:fs` / `node:fs/promises`) valida el
+  slug con `isValidSlug` en `exists` y `readRaw`, y solo importa el puerto y `@/utilities/slug`.
 - Helpers compartidos fuera del dominio: `src/utilities/slug.ts` (`SLUG_PATTERN`, `isValidSlug`) y
   `src/utilities/text.ts` (`normalizeText`), sin dependencias del dominio. La UI compartida
   (`ThemeSwitcher`) se importa desde el barrel `src/components/components.ts`.
