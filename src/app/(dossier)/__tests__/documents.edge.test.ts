@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { FileDocumentRepository } from "@/infrastructure/fs/FileDocumentRepository";
+import { isValidSlug } from "@/utilities/slug";
 import { createDocumentsService } from "../services/documents-service";
 
 function serviceFor(dataDir: string) {
@@ -243,5 +244,115 @@ describe("documents.edge · listDocuments", () => {
     expect(
       await serviceFor(path.join(tempDir, "no-existe")).listDocuments(),
     ).toEqual([]);
+  });
+});
+
+describe("documents.edge · exists, has y listSlugs con nombres raros", () => {
+  let root: string;
+  let weirdDir: string;
+  let weirdRepo: FileDocumentRepository;
+
+  beforeAll(async () => {
+    root = await mkdtemp(path.join(os.tmpdir(), "dossier-weird-"));
+    weirdDir = path.join(root, "data");
+    await mkdir(weirdDir);
+    await writeFile(
+      path.join(root, "fuera.json"),
+      JSON.stringify(validDocument),
+    );
+    for (const name of [
+      ".json",
+      "..json",
+      "Mayus.json",
+      "a.b.json",
+      "con_underscore.json",
+      "roto.json",
+      "valido.json",
+    ]) {
+      await writeFile(
+        path.join(weirdDir, name),
+        name === "roto.json" ? "{ roto" : JSON.stringify(validDocument),
+      );
+    }
+    await writeFile(
+      path.join(weirdDir, "raro.JSON"),
+      JSON.stringify(validDocument),
+    );
+    await writeFile(path.join(weirdDir, "notas.txt"), "texto");
+    await mkdir(path.join(weirdDir, "sub.json"));
+    weirdRepo = new FileDocumentRepository(weirdDir);
+  });
+
+  afterAll(async () => {
+    await rm(root, { recursive: true, force: true });
+  });
+
+  test("listSlugs incluye mayúsculas, guión bajo, puntos y ..json; ignora .JSON, dirs y .txt", async () => {
+    const slugs = await weirdRepo.listSlugs();
+    expect(new Set(slugs)).toEqual(
+      new Set(["", ".", "Mayus", "a.b", "con_underscore", "roto", "valido"]),
+    );
+    expect(slugs).not.toContain("raro");
+    expect(slugs).not.toContain("sub");
+    expect(slugs).not.toContain("notas");
+  });
+
+  test("exists coincide con los archivos reales .json y no con .JSON ni directorios", () => {
+    for (const slug of ["valido", "Mayus", "a.b", "con_underscore", "roto"]) {
+      expect(weirdRepo.exists(slug)).toBe(true);
+    }
+    for (const slug of ["raro", "sub", "notas", "no-existe"]) {
+      expect(weirdRepo.exists(slug)).toBe(false);
+    }
+  });
+
+  test("exists('') da true si existe data/.json; has('') lo bloquea por isValidSlug", () => {
+    const service = createDocumentsService(weirdRepo);
+    expect(weirdRepo.exists("")).toBe(true);
+    expect(service.has("")).toBe(false);
+  });
+
+  test("exists('../fuera') escapa del dataDir en el puerto; has('../fuera') lo bloquea", () => {
+    // NOTA FileDocumentRepository.ts:42: exists() no valida el slug y path.join sale del dataDir; el servicio.filtra con isValidSlug antes de llamarlo
+    expect(weirdRepo.exists("../fuera")).toBe(true);
+    const service = createDocumentsService(weirdRepo);
+    expect(service.has("../fuera")).toBe(false);
+  });
+
+  test("has es coherente con isValidSlug && exists para slugs listados y hostiles", async () => {
+    const service = createDocumentsService(weirdRepo);
+    const hostile = [
+      "..",
+      "../x",
+      "..%2fx",
+      "%2e%2e",
+      "A",
+      "a_b",
+      "a/b",
+      "a\\b",
+      "",
+      " dossier-demo",
+      "dossier-demo ",
+      "__proto__",
+      "a\u0000b",
+      "a?b",
+    ];
+    const slugs = [...(await weirdRepo.listSlugs()), ...hostile];
+    for (const slug of slugs) {
+      expect(service.has(slug)).toBe(
+        isValidSlug(slug) && weirdRepo.exists(slug),
+      );
+    }
+  });
+
+  test("has devuelve true para archivo con JSON roto (no lee contenido)", () => {
+    const service = createDocumentsService(weirdRepo);
+    expect(service.has("roto")).toBe(true);
+  });
+
+  test("listSlugs con dataDir inexistente devuelve []", async () => {
+    const missing = new FileDocumentRepository(path.join(root, "no-existe"));
+    expect(await missing.listSlugs()).toEqual([]);
+    expect(missing.exists("valido")).toBe(false);
   });
 });
