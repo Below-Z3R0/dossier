@@ -1,18 +1,6 @@
 "use client";
 
-import type { Facet, FacetOption, Search } from "./schema";
-
-type FilterBarProps = {
-  facets: Facet[];
-  optionsByFacet: Record<string, FacetOption[]>;
-  selected: Record<string, string>;
-  onFacetChange: (facetId: string, value: string) => void;
-  query: string;
-  onQueryChange: (value: string) => void;
-  search?: Search;
-  visibleCount: number;
-  totalCount: number;
-};
+import type { FilterBarProps } from "../types";
 
 export function FilterBar({
   facets,

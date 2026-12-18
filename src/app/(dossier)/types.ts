@@ -1,0 +1,113 @@
+import type { z } from "zod";
+import type {
+  badgeSchema,
+  calloutSchema,
+  documentSchema,
+  facetOptionSchema,
+  facetSchema,
+  fieldSchema,
+  itemSchema,
+  linkSchema,
+  listSchema,
+  metaSchema,
+  searchSchema,
+  toneSchema,
+} from "./schemas";
+
+export type Tone = z.infer<typeof toneSchema>;
+export type Meta = z.infer<typeof metaSchema>;
+export type FacetOption = z.infer<typeof facetOptionSchema>;
+export type Facet = z.infer<typeof facetSchema>;
+export type Search = z.infer<typeof searchSchema>;
+export type Badge = z.infer<typeof badgeSchema>;
+export type Field = z.infer<typeof fieldSchema>;
+export type ListBlock = z.infer<typeof listSchema>;
+export type Callout = z.infer<typeof calloutSchema>;
+export type LinkItem = z.infer<typeof linkSchema>;
+export type DocumentItem = z.infer<typeof itemSchema>;
+export type DocumentData = z.infer<typeof documentSchema>;
+
+export type DocumentIssue = {
+  path: string;
+  message: string;
+};
+
+export type DocumentErrorCode =
+  | "invalid_slug"
+  | "not_found"
+  | "invalid_json"
+  | "invalid_document"
+  | "read_error";
+
+export type ReadDocumentResult =
+  | { ok: true; document: DocumentData }
+  | {
+      ok: false;
+      error: DocumentErrorCode;
+      message?: string;
+      issues?: DocumentIssue[];
+    };
+
+export type ListedDocument =
+  | { slug: string; ok: true; document: DocumentData }
+  | {
+      slug: string;
+      ok: false;
+      error: string;
+      message?: string;
+      issues?: DocumentIssue[];
+    };
+
+export type CheckFailure = {
+  file: string;
+  error: string;
+  message?: string;
+  issues?: DocumentIssue[];
+};
+
+export type CheckedDocument = {
+  file: string;
+  title: string;
+  items: number;
+};
+
+export type CheckReport = {
+  total: number;
+  valid: number;
+  documents: CheckedDocument[];
+  failures: CheckFailure[];
+};
+
+export type CardProps = {
+  item: DocumentItem;
+};
+
+export type FilterBarProps = {
+  facets: Facet[];
+  optionsByFacet: Record<string, FacetOption[]>;
+  selected: Record<string, string>;
+  onFacetChange: (facetId: string, value: string) => void;
+  query: string;
+  onQueryChange: (value: string) => void;
+  search?: Search;
+  visibleCount: number;
+  totalCount: number;
+};
+
+export type DossierBrowserProps = {
+  facets: Facet[];
+  search?: Search;
+  items: DocumentItem[];
+};
+
+export type DossierDocumentProps = {
+  document: DocumentData;
+  backHref?: string;
+};
+
+export type DocumentErrorProps = {
+  slug: string;
+  error: string;
+  message?: string;
+  issues?: DocumentIssue[];
+};

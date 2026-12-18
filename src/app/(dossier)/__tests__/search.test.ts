@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { Facet, Item } from "./schema";
-import { facetOptions, filterItems, normalizeText } from "./search";
+import { normalizeText } from "@/utilities/text";
+import { facetOptions, filterItems } from "../services/document-filters";
+import type { DocumentItem, Facet } from "../types";
 
-const items: Item[] = [
+const items: DocumentItem[] = [
   {
     id: "1",
     title: "Desarrollador Frontend",

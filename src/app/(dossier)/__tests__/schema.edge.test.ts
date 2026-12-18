@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { documentSchema } from "./schema";
+import { documentSchema } from "../schemas";
 
 function baseDocument(overrides: Record<string, unknown> = {}) {
   return {

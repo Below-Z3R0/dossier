@@ -258,16 +258,3 @@ export const documentSchema = z
       }
     });
   });
-
-export type Tone = z.infer<typeof toneSchema>;
-export type Meta = z.infer<typeof metaSchema>;
-export type FacetOption = z.infer<typeof facetOptionSchema>;
-export type Facet = z.infer<typeof facetSchema>;
-export type Search = z.infer<typeof searchSchema>;
-export type Badge = z.infer<typeof badgeSchema>;
-export type Field = z.infer<typeof fieldSchema>;
-export type ListBlock = z.infer<typeof listSchema>;
-export type Callout = z.infer<typeof calloutSchema>;
-export type LinkItem = z.infer<typeof linkSchema>;
-export type Item = z.infer<typeof itemSchema>;
-export type DocumentData = z.infer<typeof documentSchema>;

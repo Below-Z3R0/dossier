@@ -2,7 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { listDocuments, readDocument } from "./documents";
+import { FileDocumentRepository } from "@/infrastructure/fs/FileDocumentRepository";
+import { createDocumentsService } from "../services/documents-service";
+
+function serviceFor(dataDir: string) {
+  return createDocumentsService(new FileDocumentRepository(dataDir));
+}
 
 let tempDir: string;
 
@@ -37,7 +42,9 @@ afterAll(async () => {
 
 describe("readDocument", () => {
   test("lee el documento demo de data/", async () => {
-    const result = await readDocument("dossier-demo");
+    const result = await serviceFor(
+      path.join(process.cwd(), "data"),
+    ).readDocument("dossier-demo");
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.document.items).toHaveLength(8);
@@ -46,26 +53,26 @@ describe("readDocument", () => {
 
   test("rechaza slug inválido y path traversal", async () => {
     for (const slug of ["../secreto", "a/b", "Mayuscula", "con espacio", ""]) {
-      const result = await readDocument(slug, tempDir);
+      const result = await serviceFor(tempDir).readDocument(slug);
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.error).toBe("invalid_slug");
     }
   });
 
   test("archivo inexistente devuelve not_found", async () => {
-    const result = await readDocument("no-existe", tempDir);
+    const result = await serviceFor(tempDir).readDocument("no-existe");
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toBe("not_found");
   });
 
   test("JSON roto devuelve invalid_json", async () => {
-    const result = await readDocument("roto", tempDir);
+    const result = await serviceFor(tempDir).readDocument("roto");
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toBe("invalid_json");
   });
 
   test("documento que no valida devuelve issues", async () => {
-    const result = await readDocument("invalido", tempDir);
+    const result = await serviceFor(tempDir).readDocument("invalido");
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error).toBe("invalid_document");
@@ -74,7 +81,7 @@ describe("readDocument", () => {
   });
 
   test("lee un documento válido del directorio temporal", async () => {
-    const result = await readDocument("valido", tempDir);
+    const result = await serviceFor(tempDir).readDocument("valido");
     expect(result.ok).toBe(true);
     if (result.ok)
       expect(result.document.meta.title).toBe("Documento temporal");
@@ -83,7 +90,7 @@ describe("readDocument", () => {
 
 describe("listDocuments", () => {
   test("ordena por slug y reporta válidos e inválidos", async () => {
-    const listed = await listDocuments(tempDir);
+    const listed = await serviceFor(tempDir).listDocuments();
     expect(listed.map((entry) => entry.slug)).toEqual([
       "invalido",
       "roto",
@@ -94,7 +101,9 @@ describe("listDocuments", () => {
   });
 
   test("directorio inexistente devuelve lista vacía", async () => {
-    const listed = await listDocuments(path.join(tempDir, "no-existe"));
+    const listed = await serviceFor(
+      path.join(tempDir, "no-existe"),
+    ).listDocuments();
     expect(listed).toEqual([]);
   });
 });

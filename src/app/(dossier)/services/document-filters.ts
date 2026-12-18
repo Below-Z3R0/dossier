@@ -1,13 +1,7 @@
-import type { Facet, FacetOption, Item } from "./schema";
+import { normalizeText } from "@/utilities/text";
+import type { DocumentItem, Facet, FacetOption } from "../types";
 
-export function normalizeText(value: string): string {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-}
-
-function searchableText(item: Item): string {
+function searchableText(item: DocumentItem): string {
   const parts: string[] = [item.title, item.subtitle ?? "", item.summary ?? ""];
   for (const chip of item.chips ?? []) parts.push(chip);
   for (const field of item.fields ?? []) {
@@ -24,10 +18,10 @@ function searchableText(item: Item): string {
 }
 
 export function filterItems(
-  items: Item[],
+  items: DocumentItem[],
   selectedFacets: Record<string, string>,
   query: string,
-): Item[] {
+): DocumentItem[] {
   const terms = normalizeText(query).trim().split(/\s+/).filter(Boolean);
   return items.filter((item) => {
     for (const [facetId, selectedValue] of Object.entries(selectedFacets)) {
@@ -40,7 +34,10 @@ export function filterItems(
   });
 }
 
-export function facetOptions(facet: Facet, items: Item[]): FacetOption[] {
+export function facetOptions(
+  facet: Facet,
+  items: DocumentItem[],
+): FacetOption[] {
   if (facet.options.length > 0) return facet.options;
   const values = new Set<string>();
   for (const item of items) {

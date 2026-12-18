@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import demo from "../../examples/dossier-demo.json";
-import { documentSchema } from "./schema";
+import demo from "../../../../examples/dossier-demo.json";
+import { documentSchema } from "../schemas";
 
 function minimalDocument() {
   return {

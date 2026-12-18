@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { listDocuments } from "@/lib/documents";
+import { documentsService } from "./composition";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function HomePage() {
-  const documents = await listDocuments();
+  const documents = await documentsService.listDocuments();
 
   return (
     <main

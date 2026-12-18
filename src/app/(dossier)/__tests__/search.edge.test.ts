@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import type { Facet, Item } from "./schema";
-import { facetOptions, filterItems, normalizeText } from "./search";
+import { normalizeText } from "@/utilities/text";
+import { facetOptions, filterItems } from "../services/document-filters";
+import type { DocumentItem, Facet } from "../types";
 
-const baseItems: Item[] = [
+const baseItems: DocumentItem[] = [
   {
     id: "1",
     title: "Ñandú Piñón — 100% remoto",
@@ -96,7 +97,7 @@ describe("search.edge · query hostil", () => {
   });
 
   test("item mínimo sin campos opcionales no rompe la búsqueda", () => {
-    const minimal: Item[] = [{ id: "x", title: "Solo título" }];
+    const minimal: DocumentItem[] = [{ id: "x", title: "Solo título" }];
     expect(filterItems(minimal, {}, "titulo").map((i) => i.id)).toEqual(["x"]);
     expect(filterItems(minimal, {}, "")).toHaveLength(1);
     expect(filterItems(minimal, {}, "otra cosa")).toEqual([]);
@@ -125,7 +126,7 @@ describe("search.edge · facetas hostiles", () => {
 
   test("item con valor real 'all' no se puede filtrar seleccionando 'all'", () => {
     // "all" es el centinela de sin filtrar: schema rechaza datos con ese valor, search lo saltea como antes
-    const items: Item[] = [
+    const items: DocumentItem[] = [
       { id: "1", title: "Uno", facets: { plan: "all" } },
       { id: "2", title: "Dos", facets: { plan: "D" } },
     ];
@@ -141,7 +142,7 @@ describe("search.edge · facetas hostiles", () => {
       options: [],
       default: "all",
     };
-    const items: Item[] = [
+    const items: DocumentItem[] = [
       { id: "1", title: "A", facets: { plan: "T" } },
       { id: "2", title: "B", facets: { plan: "D" } },
       { id: "3", title: "C", facets: { plan: "T" } },

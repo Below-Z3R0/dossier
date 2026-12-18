@@ -2,7 +2,12 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { listDocuments, readDocument } from "./documents";
+import { FileDocumentRepository } from "@/infrastructure/fs/FileDocumentRepository";
+import { createDocumentsService } from "../services/documents-service";
+
+function serviceFor(dataDir: string) {
+  return createDocumentsService(new FileDocumentRepository(dataDir));
+}
 
 const validDocument = {
   schema: "dossier.v1",
@@ -94,26 +99,25 @@ describe("documents.edge · slugs hostiles", () => {
       "a?b",
     ];
     for (const slug of hostile) {
-      const result = await readDocument(slug, tempDir);
+      const result = await serviceFor(tempDir).readDocument(slug);
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.error).toBe("invalid_slug");
     }
   });
 
   test("slug 'constructor' y '__proto__.json' no contaminan el listado ni el mapa", async () => {
-    const okResult = await readDocument("constructor", tempDir);
+    const okResult = await serviceFor(tempDir).readDocument("constructor");
     expect(okResult.ok).toBe(true);
-    const listed = await listDocuments(tempDir);
+    const listed = await serviceFor(tempDir).listDocuments();
     expect(listed.map((entry) => entry.slug)).not.toContain("__proto__");
     expect(listed.map((entry) => entry.slug)).toContain("constructor");
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
   test("readDocument con dataDir inexistente devuelve not_found", async () => {
-    const result = await readDocument(
-      "valido",
+    const result = await serviceFor(
       path.join(tempDir, "no-existe"),
-    );
+    ).readDocument("valido");
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toBe("not_found");
   });
@@ -121,14 +125,14 @@ describe("documents.edge · slugs hostiles", () => {
 
 describe("documents.edge · JSON hostil", () => {
   test("JSON con BOM se rechaza como invalid_json (limitación: no se limpia el BOM)", async () => {
-    const result = await readDocument("bom", tempDir);
+    const result = await serviceFor(tempDir).readDocument("bom");
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toBe("invalid_json");
   });
 
   test("archivo vacío, basura y no-JSON dan invalid_json", async () => {
     for (const slug of ["vacio", "roto"]) {
-      const result = await readDocument(slug, tempDir);
+      const result = await serviceFor(tempDir).readDocument(slug);
       expect(result.ok).toBe(false);
       if (!result.ok) expect(result.error).toBe("invalid_json");
     }
@@ -136,7 +140,7 @@ describe("documents.edge · JSON hostil", () => {
 
   test("JSON válido con null, array en raíz o {} da invalid_document con issues", async () => {
     for (const slug of ["basura", "array", "invalido"]) {
-      const result = await readDocument(slug, tempDir);
+      const result = await serviceFor(tempDir).readDocument(slug);
       expect(result.ok).toBe(false);
       if (!result.ok) {
         expect(result.error).toBe("invalid_document");
@@ -146,7 +150,7 @@ describe("documents.edge · JSON hostil", () => {
   });
 
   test("documento inválido reporta el path del issue", async () => {
-    const result = await readDocument("invalido", tempDir);
+    const result = await serviceFor(tempDir).readDocument("invalido");
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.issues?.some((issue) => issue.path === "meta.lang")).toBe(
@@ -156,13 +160,13 @@ describe("documents.edge · JSON hostil", () => {
   });
 
   test("JSON válido con espacios y tabs al inicio se acepta", async () => {
-    const result = await readDocument("lead", tempDir);
+    const result = await serviceFor(tempDir).readDocument("lead");
     expect(result.ok).toBe(true);
   });
 
   test("directorio con nombre .json da error de lectura en vez de lanzar EISDIR", async () => {
     // BUG documents.ts:43-52: readFile lanza EISDIR (no es ENOENT) y se re-propaga; /d/profundo daría 500
-    const result = await readDocument("profundo", tempDir);
+    const result = await serviceFor(tempDir).readDocument("profundo");
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toBe("not_found");
   });
@@ -170,7 +174,7 @@ describe("documents.edge · JSON hostil", () => {
 
 describe("documents.edge · listDocuments", () => {
   test("ignora no-JSON, subdirectorios y .JSON, y muestra slugs inválidos con error", async () => {
-    const listed = await listDocuments(tempDir);
+    const listed = await serviceFor(tempDir).listDocuments();
     const slugs = listed.map((entry) => entry.slug);
     expect(slugs).not.toContain("notas");
     expect(slugs).not.toContain("mayuscula");
@@ -205,7 +209,7 @@ describe("documents.edge · listDocuments", () => {
   });
 
   test("mezcla válidos e inválidos reportando error por entrada", async () => {
-    const listed = await listDocuments(tempDir);
+    const listed = await serviceFor(tempDir).listDocuments();
     const bySlug = new Map(listed.map((entry) => [entry.slug, entry]));
     expect(bySlug.get("valido")?.ok).toBe(true);
     expect(bySlug.get("constructor")?.ok).toBe(true);
@@ -226,7 +230,7 @@ describe("documents.edge · listDocuments", () => {
   });
 
   test("un documento válido incluye el documento parseado completo", async () => {
-    const listed = await listDocuments(tempDir);
+    const listed = await serviceFor(tempDir).listDocuments();
     const valido = listed.find((entry) => entry.slug === "valido");
     expect(valido?.ok).toBe(true);
     if (valido?.ok) {
@@ -236,6 +240,8 @@ describe("documents.edge · listDocuments", () => {
   });
 
   test("listDocuments con directorio inexistente devuelve []", async () => {
-    expect(await listDocuments(path.join(tempDir, "no-existe"))).toEqual([]);
+    expect(
+      await serviceFor(path.join(tempDir, "no-existe")).listDocuments(),
+    ).toEqual([]);
   });
 });

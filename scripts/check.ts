@@ -1,6 +1,6 @@
-import { checkDataDir } from "../src/lib/check";
+import { documentsService } from "../src/app/(dossier)/composition";
 
-const report = await checkDataDir();
+const report = await documentsService.checkData();
 
 if (report.total === 0) {
   console.log("No hay documentos en data/");

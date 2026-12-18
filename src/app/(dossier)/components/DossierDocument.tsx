@@ -1,13 +1,7 @@
-import { DossierBrowser } from "./browser";
-import type { DocumentData } from "./schema";
+import type { DossierDocumentProps } from "../types";
+import { DossierBrowser } from "./DossierBrowser";
 
-export function DossierDocument({
-  document,
-  backHref,
-}: {
-  document: DocumentData;
-  backHref?: string;
-}) {
+export function DossierDocument({ document, backHref }: DossierDocumentProps) {
   const { meta, facets, search, items, footer } = document;
 
   return (

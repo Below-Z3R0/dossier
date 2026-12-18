@@ -1,16 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Card } from "./card";
-import { FilterBar } from "./filters";
-import type { Facet, Item, Search } from "./schema";
-import { facetOptions, filterItems } from "./search";
-
-type DossierBrowserProps = {
-  facets: Facet[];
-  search?: Search;
-  items: Item[];
-};
+import { facetOptions, filterItems } from "../services/document-filters";
+import type { DossierBrowserProps } from "../types";
+import { Card } from "./Card";
+import { FilterBar } from "./FilterBar";
 
 export function DossierBrowser({ facets, search, items }: DossierBrowserProps) {
   const [selected, setSelected] = useState<Record<string, string>>(() =>
