@@ -164,8 +164,8 @@ const report = await documentsService.checkData();
 - **Por qué:** el service no conoce `node:fs`; los tests inyectan un directorio temporal o un doble
   del puerto, y cambiar a otra fuente (API, memoria) es un adapter nuevo más una línea en
   `composition.ts`.
-- **Alternativa descartada:** que `documents-service.ts` importara `node:fs/promises` como el viejo
-  `src/lib/documents.ts`, lo que ataba los tests y la lógica al disco.
+- **Alternativa descartada:** que `documents-service.ts` importara `node:fs/promises` como el
+  service anterior al refactor (eliminado), lo que ataba los tests y la lógica al disco.
 - **Costo:** un archivo más (`ports/document-repository.ts`) y un `RawReadResult` que mapea
   `ENOENT`/`EISDIR`/`ENOTDIR` a `not_found` y deja el resto como `read_error` con `detail`.
 
@@ -174,8 +174,8 @@ const report = await documentsService.checkData();
 - **Por qué:** el detalle de un error de fs o de `JSON.parse` puede filtrar rutas o el contenido del
   archivo; va a `console.error("[documents] ...", detail)` en el server y el usuario ve un mensaje
   genérico. Los `issues` de Zod sí se muestran porque son la guía para corregir el JSON.
-- **Alternativa descartada:** concatenar `error.message` en el mensaje de la página como hacía
-  `src/lib/documents.ts`.
+- **Alternativa descartada:** concatenar `error.message` en el mensaje de la página como hacía el
+  service anterior (eliminado).
 - **Costo:** menos contexto en la UI; el operador lo lee en los logs del server con el tag
   `[documents]`.
 
@@ -212,9 +212,9 @@ const report = await documentsService.checkData();
 
 ### Documentación del dominio mergeada
 
-- **Por qué:** `src/lib` y `src/dossier` eran dos mitades del mismo flujo; al quedar todo en
-  `src/app/(dossier)/`, un solo `README.md`, `tests.md` y `bugs.md` evitan documentación cruzada
-  desactualizada.
+- **Por qué:** los dos módulos anteriores (eliminados en el refactor) eran dos mitades del mismo
+  flujo; al quedar todo en `src/app/(dossier)/`, un solo `README.md`, `tests.md` y `bugs.md` evitan
+  documentación cruzada desactualizada.
 - **Alternativa descartada:** mantener docs separados por carpeta interna.
 - **Costo:** tablas más largas en `tests.md` y `bugs.md`.
 
