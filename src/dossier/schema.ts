@@ -10,14 +10,22 @@ const isoDateSchema = z
     );
   }, "La fecha no existe en el calendario");
 
-const hrefSchema = z.string().refine((value) => {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}, "El enlace debe ser http o https");
+const hrefSchema = z
+  .string()
+  .trim()
+  .refine((value) => {
+    if (!/^https?:\/\//i.test(value)) return false;
+    try {
+      const url = new URL(value);
+      return (
+        (url.protocol === "http:" || url.protocol === "https:") &&
+        url.hostname !== ""
+      );
+    } catch {
+      return false;
+    }
+  }, "El enlace debe ser http o https con host")
+  .transform((value) => new URL(value).toString());
 
 const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 

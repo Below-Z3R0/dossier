@@ -471,13 +471,17 @@ describe("schema.edge · enlaces", () => {
       " https://example.com ",
     ]) {
       const doc = itemWith({ links: [{ href, label: "Link" }] });
-      expect(documentSchema.safeParse(doc).success).toBe(true);
+      const result = documentSchema.safeParse(doc);
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.items[0].links?.[0]?.href).not.toMatch(/^\s|\s$/);
+      }
     }
   });
 
-  test("acepta 'http:alert(1)' sin host (limitación: protocolo http sin // pasa new URL)", () => {
+  test("rechaza 'http:alert(1)' sin host", () => {
     const doc = itemWith({ links: [{ href: "http:alert(1)", label: "Link" }] });
-    expect(documentSchema.safeParse(doc).success).toBe(true);
+    expect(documentSchema.safeParse(doc).success).toBe(false);
   });
 });
 
