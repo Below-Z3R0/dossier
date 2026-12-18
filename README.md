@@ -12,6 +12,58 @@ recargar.
 > en la barra superior, skeletons de carga y Motion (`LazyMotion`) listo para animar.
 > `bun run lint`, `bun run typecheck`, `bun run test`, `bun run build` y `bun run check` salen en 0.
 
+## Propósito
+
+Dossier convierte archivos JSON en documentos legibles sin escribir HTML a mano: los datos viven en
+`data/<slug>.json`, la presentación es fija y reutilizable (encabezado, filtros declarativos,
+búsqueda y fichas) y todo lo que se muestra sale del contrato `dossier.v1`. Es el mismo gesto que
+cambiarle el contenido a un portfolio: se cambia el dato y la página se actualiza, sin build por
+documento y sin base de datos.
+
+## Objetivos
+
+- **Escribir el JSON y verlo.** `bun run check` valida, `bun run dev` levanta y `/d/<slug>` lo
+  muestra; editar el archivo y recargar alcanza.
+- **Un solo contrato.** `dossier.v1` con Zod en el borde; un JSON inválido muestra sus issues, no
+  rompe la app.
+- **Varios dossiers a la vez.** Un `.json` por documento en `data/`; `/` los lista todos.
+- **Cero backend.** Sin Supabase, auth, base de datos ni servicios externos; el repo se puede
+  desplegar con `next build` si hiciera falta.
+- **Un solo sistema de diseño.** Tokens de Tailwind v4 con 4 paletas, sin librerías de UI.
+- **Documentado de punta a punta.** Cada sistema tiene su carpeta en `docs/` con su índice.
+
+## Features
+
+| Sistema | Qué resuelve |
+|---|---|
+| **Next.js 16 App Router** | Server Components por defecto, `dynamic = "force-dynamic"` para leer en cada request, `loading.tsx` + `error.tsx` |
+| **React 19 + TypeScript estricto** | Un solo islote cliente (`DossierBrowser`) con `useMemo`; props tipadas, sin `any` |
+| **Bun + Biome** | `bun install`, `bun run dev`, `bun test`; lint y formato con un binario |
+| **Tailwind v4 + theming v2** | 4 paletas (`.light`, `.dark`, `.rosepine-dark`, `.rosepine-light`) con 45 tokens, selector «Paleta» y anti-FOUC inline |
+| **Zod `dossier.v1`** | Valida raíz, `meta`, `facets`, `search`, `items` y `footer` con reglas cruzadas y límites |
+| **Filtros declarativos** | `facets[]` (`segmented` o `select`) con AND entre facetas, `options: []` derivadas y contador |
+| **Búsqueda** | Insensible a acentos y mayúsculas, por términos AND, en los campos del spec |
+| **Índice multidocumento** | `/` lista los `data/*.json` con título, subtítulo, fichas y fecha; los inválidos muestran su error |
+| **CLI `bun run check`** | Valida todos los `data/*.json` y sale con código 1 mostrando archivo, campo y mensaje |
+| **Errores guiados** | Panel con issues de Zod, 404 real para slug inexistente/inválido (`src/proxy.ts`), mensajes genéricos para errores de lectura |
+| **Skeletons + Motion** | `HomePageSkeleton` y `DocumentSkeleton`; `LazyMotion` (`domAnimation`, `strict`) listo para animar |
+| **Arquitectura modular** | Dominio en `src/app/(dossier)/`, puerto/adapter fs en `src/infrastructure/`, UI compartida en `src/components/` |
+| **Docs completas** | `docs/` por sistema + README, tests y bugs de cada módulo |
+
+## Quick start
+
+```bash
+bun install
+bun run check      # valida data/*.json (exit 1 si algo falla)
+bun run dev        # Next en http://localhost:3000
+```
+
+Abrí `http://localhost:3000/` para el índice o `http://localhost:3000/d/dossier-demo` para el
+ejemplo. Escribí tu propio `data/<slug>.json` (ver [Cómo escribir un documento](#cómo-escribir-un-documento)),
+corré `bun run check` y recargá: no hay que reiniciar ni recompilar. Para probar con el build de
+producción: `bun run build && bun run start`. La documentación técnica está en
+[`docs/README.md`](docs/README.md).
+
 ## Cómo funciona
 
 ```
