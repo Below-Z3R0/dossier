@@ -161,9 +161,18 @@ describe("schema.edge · ids y textos vacíos", () => {
     ).toBe(false);
   });
 
-  test("rechaza id solo con espacios y acepta espacios o # (limitación: ancla #item-<id> rota)", () => {
+  test("rechaza ids con espacios o #", () => {
     expect(documentSchema.safeParse(itemWith({ id: " " })).success).toBe(false);
     expect(documentSchema.safeParse(itemWith({ id: "a b#c" })).success).toBe(
+      false,
+    );
+    expect(documentSchema.safeParse(itemWith({ id: "a#b" })).success).toBe(
+      false,
+    );
+  });
+
+  test("acepta ids con mayúsculas, dígitos y guión (E-01)", () => {
+    expect(documentSchema.safeParse(itemWith({ id: "E-01" })).success).toBe(
       true,
     );
   });

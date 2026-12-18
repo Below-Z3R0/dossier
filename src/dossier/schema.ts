@@ -21,10 +21,16 @@ const hrefSchema = z.string().refine((value) => {
 
 const RESERVED_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
+const ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+
 const facetIdSchema = z
   .string()
   .trim()
   .min(1)
+  .regex(
+    ID_PATTERN,
+    "El id solo admite letras, números, guiones y guiones bajos",
+  )
   .refine((value) => !RESERVED_KEYS.has(value), "Id de faceta reservado");
 
 const itemFacetsSchema = z
@@ -128,7 +134,14 @@ export const linkSchema = z.object({
 });
 
 export const itemSchema = z.object({
-  id: z.string().trim().min(1),
+  id: z
+    .string()
+    .trim()
+    .min(1)
+    .regex(
+      ID_PATTERN,
+      "El id solo admite letras, números, guiones y guiones bajos",
+    ),
   title: z.string().trim().min(1).max(200),
   subtitle: z.string().max(300).optional(),
   badges: z.array(badgeSchema).optional(),
