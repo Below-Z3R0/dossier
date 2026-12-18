@@ -3,9 +3,10 @@
 Un visor de documentos hecho con React y Next.js sobre archivos JSON: el agente escribe un JSON,
 la app lo muestra. Cambiar el dato es cambiar el archivo, y la página se actualiza al recargar.
 
-> **Estado:** fase 1 completa. La app corre con Bun, lista los documentos de `data/` en `/`,
-> renderiza cada uno en `/d/<slug>` y valida contra `dossier.v1` con Zod. `bun run lint`,
-> `bun run typecheck`, `bun run test` y `bun run build` salen en 0.
+> **Estado:** fase 1 y fase 2 completas. La app corre con Bun, lista los documentos de `data/` en
+> `/`, renderiza cada uno en `/d/<slug>` y valida contra `dossier.v1` con Zod. `bun run check`
+> valida todos los `data/*.json` y sale con código 1 si alguno falla. `bun run lint`,
+> `bun run typecheck`, `bun run test`, `bun run build` y `bun run check` salen en 0.
 
 ## Cómo funciona
 
@@ -94,6 +95,9 @@ src/dossier/              componentes puros, validación y lógica (sin imports 
   card.tsx                ficha completa
 src/lib/
   documents.ts            readDocument/listDocuments con fs y slugs seguros
+  check.ts                checkDataDir: recorre data/ y devuelve válidos y fallas
+scripts/
+  check.ts                CLI de bun run check (una línea por archivo + resumen)
 src/components/hooks/     themeProvider (next-themes)
 ```
 
@@ -114,6 +118,14 @@ src/components/hooks/     themeProvider (next-themes)
   `constructor` y `prototype` rechazadas, y `href` http/https con host normalizado.
 - **Los datos no llevan HTML.** Todo string se renderiza como texto de React; sin
   `dangerouslySetInnerHTML` ni `innerHTML`.
+- **Validación previa desde la terminal.** `bun run check` recorre `data/*.json` con la misma
+  lógica que la app (`listDocuments` → Zod `dossier.v1`) y no duplica reglas: imprime
+  `OK <archivo> — <título> (N fichas)` por documento válido y `ERROR <archivo> — <error>:
+  <mensaje>` con una línea por issue (`path`: mensaje) para los que fallan. Cierra con
+  `N válido(s), M con error`. Sale con código 1 si hay al menos una falla y 0 si todo valida (o
+  si `data/` no tiene documentos, con el mensaje «No hay documentos en data/»). Un fallo no corta
+  el listado de los demás. `checkDataDir` no imprime ni llama a `process.exit`: el CLI es la
+  capa delgada y los tests pueden usarlo directo.
 
 ## Stack
 
@@ -131,6 +143,7 @@ bun run start        # sirve el build en http://localhost:3000
 bun run lint         # Biome check
 bun run typecheck    # tsc --noEmit
 bun run test         # bun test
+bun run check        # valida data/*.json contra dossier.v1 (exit 1 si algo falla)
 ```
 
 ## Por qué no un HTML exportado
@@ -145,7 +158,7 @@ repo sigue siendo desplegable con `next build` si hiciera falta, pero no es el c
 |---|---|
 | 0 · contrato | `docs/schema.md` + `examples/dossier-demo.json` — **hecho** |
 | 1 · renderer | `src/dossier/*`, `/d/[slug]` leyendo `data/`, validación con Zod — **hecho** |
-| 2 · índice y carga | `bun run check` valida todos los JSON y sale con código 1 si alguno falla |
+| 2 · índice y carga | tarjetas en `/` (título, subtítulo, fichas, fecha, orden por slug) + `bun run check` que valida todos los JSON y sale con código 1 si alguno falla — **hecho** |
 | 3 · caso real | migrar un dossier existente al esquema y comparar |
 | 4 · layouts | `table` y `timeline` como campos opcionales nuevos (sin romper v1) |
 
