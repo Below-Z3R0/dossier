@@ -2,5 +2,7 @@ node_modules/
 .next/
 .env
 .env.local
+.env.*
+next-env.d.ts
 *.tsbuildinfo
 .DS_Store
