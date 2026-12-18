@@ -79,7 +79,8 @@ queden del lado del servidor sin tocar disco en los componentes. `docs/schema.md
   fichas y fecha por documento; el panel de error muestra mensaje e issues con link de vuelta.
 - **Errores:** los componentes no fallan; el documento ya viene validado. Un slug inválido o
   inexistente da 404 real: `src/proxy.ts` (matcher `/d/:path*`) consulta `documentsService.has(slug)`
-  antes de renderizar y reescribe a la ruta not-found; si el archivo desaparece entre proxy y
+  antes de renderizar y reescribe a `/__no-encontrado`, la ruta reservada de
+  `src/app/__no-encontrado/page.tsx` que llama a `notFound()`; si el archivo desaparece entre proxy y
   lectura, `d/[slug]/page.tsx` llama a `notFound()` y responde con el piso de 404 (status 200
   streameado porque `loading.tsx` ya abrió el shell). El resto de los errores delega en
   `DocumentError`.
@@ -220,8 +221,9 @@ const report = await documentsService.checkData();
 - **Por qué:** `loading.tsx` abre un `<Suspense>` y streama el shell con status 200 antes de que la
   página resuelva; cualquier `notFound()` posterior (incluso desde `generateMetadata`) queda como
   soft-404. `src/proxy.ts` corre antes del render y, con `documentsService.has(slug)` (síncrono:
-  `isValidSlug` + `statSync().isFile()`), reescribe a `/__no-encontrado` para que Next responda 404
-  con el `not-found.tsx` del proyecto.
+  `isValidSlug` + `lstatSync().isFile()`), reescribe a `/__no-encontrado`, que existe como ruta
+  (`src/app/__no-encontrado/page.tsx`) y llama a `notFound()`, así Next responde 404 con el
+  `not-found.tsx` del proyecto.
 - **Alternativa descartada:** `dynamicParams = false` + `generateStaticParams` (exigiría rebuild
   por cada `data/<slug>.json` nuevo y rompe que el dato sea el archivo) o quitar `loading.tsx`
   (contradice el estándar de skeletons).
