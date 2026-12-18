@@ -318,6 +318,22 @@ describe("schema.edge · facetas", () => {
     expect(documentSchema.safeParse(okReal).success).toBe(true);
   });
 
+  test("acepta default derivado cuando select tiene options vacías", () => {
+    const doc = baseDocument({
+      facets: [
+        {
+          id: "fit",
+          label: "Fit",
+          kind: "select",
+          options: [],
+          default: "alto",
+        },
+      ],
+      items: [{ id: "a", title: "A", facets: { fit: "alto" } }],
+    });
+    expect(documentSchema.safeParse(doc).success).toBe(true);
+  });
+
   test("acepta option con value 'all' (limitación: choca con el centinela sin filtro)", () => {
     const doc = baseDocument({
       facets: [

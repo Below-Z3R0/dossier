@@ -117,7 +117,11 @@ export const documentSchema = z
         }
         optionValues.add(option.value);
       });
-      if (facet.default !== "all" && !optionValues.has(facet.default)) {
+      if (
+        facet.options.length > 0 &&
+        facet.default !== "all" &&
+        !optionValues.has(facet.default)
+      ) {
         ctx.addIssue({
           code: "custom",
           message: `Default inexistente en ${facet.id}: ${facet.default}`,
