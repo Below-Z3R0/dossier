@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Script from "next/script";
+import { ThemeSwitcher } from "@/components/atoms/ThemeSwitcher";
 import { ThemeProvider } from "@/components/hooks/themeProvider";
 import "./globals.css";
 
@@ -33,6 +34,9 @@ export default function RootLayout({
           themes={["light", "dark", "rosepine-dark", "rosepine-light"]}
           disableTransitionOnChange
         >
+          <div className="mx-auto flex max-w-4xl justify-end px-4 pt-4">
+            <ThemeSwitcher />
+          </div>
           {children}
         </ThemeProvider>
       </body>
