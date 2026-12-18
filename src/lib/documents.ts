@@ -85,7 +85,6 @@ export async function listDocuments(
     entries = dirEntries
       .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
       .map((entry) => entry.name.slice(0, -".json".length))
-      .filter((slug) => SLUG_PATTERN.test(slug))
       .sort((a, b) => a.localeCompare(b));
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
@@ -96,6 +95,16 @@ export async function listDocuments(
 
   const results: ListedDocument[] = [];
   for (const slug of entries) {
+    if (!SLUG_PATTERN.test(slug)) {
+      results.push({
+        slug,
+        ok: false,
+        error: "invalid_slug",
+        message:
+          "El nombre no cumple /^[a-z0-9-]+$/ (usar minúsculas, números y guiones)",
+      });
+      continue;
+    }
     const result = await readDocument(slug, dataDir);
     if (result.ok) {
       results.push({ slug, ok: true, document: result.document });

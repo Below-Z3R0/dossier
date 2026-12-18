@@ -169,10 +169,14 @@ describe("documents.edge · JSON hostil", () => {
 });
 
 describe("documents.edge · listDocuments", () => {
-  test("ignora no-JSON, subdirectorios, .JSON, puntos y nombres con underscore", async () => {
+  test("ignora no-JSON, subdirectorios y .JSON, y muestra slugs inválidos con error", async () => {
     const listed = await listDocuments(tempDir);
     const slugs = listed.map((entry) => entry.slug);
-    expect(slugs).toEqual([
+    expect(slugs).not.toContain("notas");
+    expect(slugs).not.toContain("mayuscula");
+    expect(slugs).not.toContain("sub");
+    expect(slugs).not.toContain("profundo");
+    for (const slug of [
       "array",
       "basura",
       "bom",
@@ -182,13 +186,22 @@ describe("documents.edge · listDocuments", () => {
       "roto",
       "vacio",
       "valido",
-    ]);
-    expect(slugs).not.toContain("notas");
-    expect(slugs).not.toContain("mayuscula");
-    expect(slugs).not.toContain("a.b");
-    expect(slugs).not.toContain(".oculto");
-    expect(slugs).not.toContain("sub");
-    expect(slugs).not.toContain("profundo");
+      ".oculto",
+      "a.b",
+    ]) {
+      expect(slugs).toContain(slug);
+    }
+    const oculto = listed.find((entry) => entry.slug === ".oculto");
+    expect(oculto?.ok).toBe(false);
+    if (oculto && !oculto.ok) {
+      expect(oculto.error).toBe("invalid_slug");
+      expect(oculto.message ?? "").toContain("minúsculas");
+    }
+    const conPunto = listed.find((entry) => entry.slug === "a.b");
+    expect(conPunto?.ok).toBe(false);
+    if (conPunto && !conPunto.ok) {
+      expect(conPunto.error).toBe("invalid_slug");
+    }
   });
 
   test("mezcla válidos e inválidos reportando error por entrada", async () => {
