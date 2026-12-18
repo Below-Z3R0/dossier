@@ -97,7 +97,6 @@ import { DocumentSkeleton } from "@/components/skeletons/skeletonindex";
 | `skeletons/SkeletonPulse.tsx` | 11 | Bloque pulsante base con `bg-muted` y `animate-pulse` | `SkeletonPulse`, `SkeletonPulseProps` | — |
 | `skeletons/HomePageSkeleton.tsx` | 29 | Skeleton de la home (encabezado + 3 tarjetas) | `HomePageSkeleton` | `skeletons/SkeletonPulse` |
 | `skeletons/DocumentSkeleton.tsx` | 39 | Skeleton del documento (encabezado + filtros + 3 fichas) | `DocumentSkeleton` | `skeletons/SkeletonPulse` |
-| `README.md` | 156 | Este documento | — | — |
 
 Fuera del módulo, los consumidores son `src/app/layout.tsx` (layout con `ThemeProvider` y
 `LazyMotion`), `src/app/loading.tsx` y `src/app/(dossier)/d/[slug]/loading.tsx`.
