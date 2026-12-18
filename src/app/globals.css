@@ -1,21 +1,8 @@
 @import "tailwindcss";
 
-/* ==================================================
- * Sistema de theming v2 — convención shadcn / Material 3 / Noctalia
- * Convención: {rol} y {rol}-foreground (texto sobre el rol).
- * Cada rol tiene variantes estándar (soft, container, foreground).
- * Los roles Rosepine (love/pine/foam/iris/highlight) se mantienen.
- *
- * Las 4 paletas son:
- *   - .dark                (default) — paleta actual violeta dark
- *   - .light               (default) — paleta actual light con blancos Rosepine suaves
- *   - .rosepine-dark       (Noctalia) — Rosepine main
- *   - .rosepine-light      (Noctalia) — Rosepine Dawn
- *
- * Cada paleta define las mismas 36 variables.
- * ================================================== */
+/* Theming: 4 paletas (dark, light, rosepine-dark, rosepine-light) */
 @theme {
-  /* Roles base — todos en pares (rol + rol-foreground) */
+  /* Roles base */
   --color-background: var(--background);
   --color-background-foreground: var(--background-foreground);
 
@@ -56,7 +43,7 @@
   --color-success-foreground: var(--success-foreground);
   --color-success-soft: var(--success-soft);
 
-  /* Bordes y outlines */
+  /* Bordes */
   --color-border: var(--border);
   --color-border-foreground: var(--border-foreground);
   --color-border-glow: var(--border-glow);
@@ -77,7 +64,7 @@
   --color-highlight-med: var(--highlight-med);
   --color-highlight-high: var(--highlight-high);
 
-  /* Rosepine palette */
+  /* Rosepine */
   --color-love: var(--love);
   --color-pine: var(--pine);
   --color-foam: var(--foam);
@@ -90,11 +77,8 @@
   --breakpoint-ww: 640px;
 }
 
-/* ===========================================
-   Dark — paleta violeta (EXPANDIDA, valores originales conservados)
-   =========================================== */
+/* Dark */
 :where(.dark, .dark body) {
-  /* Backgrounds — bg negro puro, card gris claro distintivo */
   --background: #000000;
   --background-foreground: #fafafa;
 
@@ -110,14 +94,13 @@
   --primary-container: rgba(82, 57, 138, 0.18);
   --primary-container-foreground: #ffffff;
 
-  /* Nuevos roles para expandir — valores derivados de la paleta original */
-  --secondary: #111113; /* alias de popover */
+  --secondary: #111113;
   --secondary-foreground: #fafafa;
 
-  --tertiary: #060a13; /* alias de tu bg-muted original */
+  --tertiary: #060a13;
   --tertiary-foreground: #fafafa;
 
-  --muted: #111113; /* alias de popover */
+  --muted: #111113;
   --muted-foreground: #b8b8c8;
 
   --accent: #8b5cf6;
@@ -135,7 +118,7 @@
   --success-foreground: #090909;
   --success-soft: rgba(52, 211, 153, 0.1);
 
-  /* Bordes y outlines — tus valores originales */
+  /* Bordes */
   --border: rgba(255, 255, 255, 0.06);
   --border-foreground: rgba(255, 255, 255, 0.1);
   --border-glow: rgba(139, 92, 246, 0.3);
@@ -146,7 +129,7 @@
   --hover: rgba(139, 92, 246, 0.08);
   --pressed: rgba(139, 92, 246, 0.16);
 
-  /* Texto y grid — tus valores originales */
+  /* Texto */
   --foreground: #fafafa;
   --footer: #71717a;
   --grid: #8a5cf627;
@@ -161,11 +144,8 @@
   --iris: #008fa8;
 }
 
-/* ===========================================
-   Light — paleta violeta, jerarquía shadcn
-   =========================================== */
+/* Light */
 :where(.light, .light body) {
-  /* Backgrounds — fondo blanco puro, card warm */
   --background: #ffffff;
   --background-foreground: #09090b;
 
@@ -228,9 +208,7 @@
   --iris: #0e7490;
 }
 
-/* ===========================================
-   Rosepine dark (Noctalia) — base oficial
-   =========================================== */
+/* Rosepine dark */
 :where(.rosepine-dark, .rosepine-dark body) {
   --background: #191724;
   --background-foreground: #e0def4;
@@ -294,10 +272,7 @@
   --iris: #c4a7e7;
 }
 
-/* ===========================================
-   Rosepine light (Noctalia) — Dawn, jerarquía INVERTIDA (shadcn style)
-   base pasa a ser el MÁS oscuro dentro del tema light.
-   =========================================== */
+/* Rosepine light */
 :where(.rosepine-light, .rosepine-light body) {
   --background: #fffaf3;
   --background-foreground: #575279;
@@ -361,17 +336,13 @@
   --iris: #907aa9;
 }
 
-/* ===========================================
-   Background FX
-   =========================================== */
+/* Background FX */
 .bg-fx {
   contain: strict;
   isolation: isolate;
 }
 
-/* ===========================================
-   Grid
-   =========================================== */
+/* Grid */
 .bg-grid {
   position: absolute;
   inset: 0;
@@ -396,9 +367,7 @@
   );
 }
 
-/* ===========================================
-   Noise
-   =========================================== */
+/* Noise */
 .bg-fx__noise {
   position: absolute;
   inset: 0;
@@ -407,9 +376,7 @@
   opacity: 0.6;
 }
 
-/* ===========================================
-   Vignette
-   =========================================== */
+/* Vignette */
 .bg-fx__vignette {
   position: absolute;
   inset: 0;
