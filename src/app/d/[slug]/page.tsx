@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DossierDocument } from "@/dossier/document";
 import { readDocument } from "@/lib/documents";
@@ -22,6 +23,12 @@ export default async function DocumentPage({
         id="main-content"
         className="mx-auto flex max-w-3xl flex-col gap-4 px-4 py-10"
       >
+        <Link
+          href="/"
+          className="w-fit text-sm text-muted-foreground hover:text-foreground"
+        >
+          ← Volver a dossiers
+        </Link>
         <h1 className="text-2xl font-semibold text-foreground">
           El documento no es válido
         </h1>
@@ -50,5 +57,5 @@ export default async function DocumentPage({
     );
   }
 
-  return <DossierDocument document={result.document} />;
+  return <DossierDocument document={result.document} backHref="/" />;
 }

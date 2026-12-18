@@ -1,7 +1,13 @@
 import { DossierBrowser } from "./browser";
 import type { DocumentData } from "./schema";
 
-export function DossierDocument({ document }: { document: DocumentData }) {
+export function DossierDocument({
+  document,
+  backHref,
+}: {
+  document: DocumentData;
+  backHref?: string;
+}) {
   const { meta, facets, search, items, footer } = document;
 
   return (
@@ -10,6 +16,14 @@ export function DossierDocument({ document }: { document: DocumentData }) {
       className="mx-auto flex max-w-4xl flex-col gap-6 px-4 py-10"
     >
       <header className="flex flex-col gap-2">
+        {backHref ? (
+          <a
+            href={backHref}
+            className="w-fit text-sm text-muted-foreground hover:text-foreground"
+          >
+            ← Volver a dossiers
+          </a>
+        ) : null}
         <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
           Dossier
         </p>
