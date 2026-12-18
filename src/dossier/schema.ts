@@ -68,14 +68,31 @@ export const facetOptionSchema = z.object({
   label: z.string().min(1),
 });
 
-export const facetSchema = z.object({
-  id: facetIdSchema,
-  label: z.string().min(1),
-  kind: z.enum(["segmented", "select"]),
-  options: z.array(facetOptionSchema),
-  default: z.string().min(1),
-  all_label: z.string().min(1).optional(),
-});
+export const facetSchema = z
+  .object({
+    id: facetIdSchema,
+    label: z.string().min(1),
+    kind: z.enum(["segmented", "select"]),
+    options: z.array(facetOptionSchema),
+    default: z.string().min(1),
+    all_label: z.string().min(1).optional(),
+  })
+  .superRefine((facet, ctx) => {
+    if (facet.kind === "segmented" && facet.options.length === 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: "segmented requiere al menos una opción",
+        path: ["options"],
+      });
+    }
+    if (facet.kind === "select" && facet.all_label !== undefined) {
+      ctx.addIssue({
+        code: "custom",
+        message: "all_label solo aplica a segmented",
+        path: ["all_label"],
+      });
+    }
+  });
 
 export const searchSchema = z.object({
   enabled: z.boolean(),

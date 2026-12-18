@@ -246,7 +246,6 @@ describe("schema.edge · facetas", () => {
   });
 
   test("rechaza options: [] en segmented (spec §3: solo en select)", () => {
-    // BUG schema.ts:37: options: [] se acepta tambien para kind: "segmented" pese a que el spec §3 dice "En select pueden ser []"
     const doc = baseDocument({
       facets: [
         {
@@ -262,7 +261,6 @@ describe("schema.edge · facetas", () => {
   });
 
   test("rechaza all_label en select (spec §3: solo en segmented)", () => {
-    // BUG schema.ts:39: all_label no se restringe a kind: "segmented"
     const doc = baseDocument({
       facets: [
         {
