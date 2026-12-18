@@ -153,6 +153,7 @@ scripts/
 src/app/                  Next.js 16 (App Router)
   layout.tsx              head con anti-FOUC inline, ThemeProvider padre de body, LazyMotion
   loading.tsx             HomePageSkeleton mientras carga la home
+  proxy.ts                rewrite a 404 antes del render si /d/<slug> no existe
   not-found.tsx           404 con link al índice
   error.tsx               límite de error de cliente (mensaje genérico, log con tag [error])
   globals.css             tokens de Tailwind v4 y las 4 paletas
@@ -220,7 +221,8 @@ docs/
   `/` y el panel de error usa el mismo ancla.
 - **Carga y movimiento.** `loading.tsx` en la raíz y en `d/[slug]` muestran skeletons sin `<main>`
   duplicado; el layout envuelve barra y páginas en `LazyMotion features={domAnimation} strict` para
-  animar más adelante con `m`.
+  animar más adelante con `m`. Como `loading.tsx` abre el stream con status 200, `src/proxy.ts`
+  resuelve el 404 de `/d/<slug>` antes del render con `documentsService.has(slug)`.
 
 ## Stack
 

@@ -12,6 +12,8 @@ export default async function DocumentPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  if (!documentsService.has(slug)) notFound();
+
   const result = await documentsService.readDocument(slug);
 
   if (!result.ok) {

@@ -6,4 +6,5 @@ export type RawReadResult =
 export type DocumentRepository = {
   listSlugs(): Promise<string[]>;
   readRaw(slug: string): Promise<RawReadResult>;
+  exists(slug: string): boolean;
 };

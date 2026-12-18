@@ -44,6 +44,15 @@ queden del lado del servidor sin tocar disco en los componentes. `docs/schema.md
   log `[documents]`, `invalid_document` con `issues` (`path` + `message`) y mensaje
   `El documento no cumple dossier.v1 (N errores)`.
 
+### `documentsService.has(slug)`
+
+- **Entrada:** slug (`string`); el service consulta `isValidSlug` y `repository.exists(slug)`.
+- **Salida:** `true` si el slug cumple `/^[a-z0-9-]+$/` y `data/<slug>.json` es un archivo regular
+  (`statSync` + `isFile()`); `false` en cualquier otro caso.
+- **Errores:** no lanza; directorio inexistente, directorio con nombre `.json` o slug inválido dan
+  `false`. Es síncrono para que `src/proxy.ts` pueda decidir el 404 antes de que `loading.tsx`
+  empiece a streamear, y la página repite `notFound()` como red de seguridad.
+
 ### `documentsService.listDocuments()`
 
 - **Entrada:** sin argumentos; el orden lo fija `listSlugs()` del adapter (por `localeCompare`).
@@ -69,7 +78,10 @@ queden del lado del servidor sin tocar disco en los componentes. `docs/schema.md
 - **Salida:** JSX con header, `DossierBrowser` y footer opcional; el índice lista título, subtítulo,
   fichas y fecha por documento; el panel de error muestra mensaje e issues con link de vuelta.
 - **Errores:** los componentes no fallan; el documento ya viene validado. Un slug inválido o
-  inexistente llama a `notFound()` (404) en `d/[slug]/page.tsx`; el resto de los errores delega en
+  inexistente da 404 real: `src/proxy.ts` (matcher `/d/:path*`) consulta `documentsService.has(slug)`
+  antes de renderizar y reescribe a la ruta not-found; si el archivo desaparece entre proxy y
+  lectura, `d/[slug]/page.tsx` llama a `notFound()` y responde con el piso de 404 (status 200
+  streameado porque `loading.tsx` ya abrió el shell). El resto de los errores delega en
   `DocumentError`.
 
 ### Filtrado y búsqueda
@@ -101,10 +113,11 @@ const report = await documentsService.checkData();
   re-exporta `createDocumentsService` para tests o para un adapter distinto. Cambiar de origen es
   cambiar el adapter y `composition.ts`, no el dominio.
 - `page.tsx` y `d/[slug]/page.tsx` son Server Components que llaman al service y pasan props;
-  `scripts/check.ts` usa `documentsService.checkData()` e imprime el reporte (exit 1 con fallas).
-- `createDocumentsService(repository)` devuelve `{ readDocument, listDocuments, checkData }`; los
-  tests inyectan `new FileDocumentRepository(dir)` con un `mkdtemp` y no dependen del `data/` real
-  salvo el caso del demo.
+  `scripts/check.ts` usa `documentsService.checkData()` e imprime el reporte (exit 1 con fallas);
+  `src/proxy.ts` consulta `documentsService.has(slug)` para el 404 previo al streaming.
+- `createDocumentsService(repository)` devuelve `{ has, readDocument, listDocuments, checkData }`;
+  los tests inyectan `new FileDocumentRepository(dir)` con un `mkdtemp` y no dependen del `data/`
+  real salvo el caso del demo.
 - El puerto (`ports/document-repository.ts`) expone `listSlugs()` y `readRaw(slug)` con
   `RawReadResult`; `src/infrastructure/fs/FileDocumentRepository.ts` es el adapter sobre
   `node:fs/promises` y solo importa ese puerto.
@@ -118,8 +131,8 @@ const report = await documentsService.checkData();
 |---|---|---|---|---|
 | `schemas.ts` | 260 | Valida `dossier.v1` con Zod y aplica reglas cruzadas | esquemas (`documentSchema`, `metaSchema`, `facetSchema`, `searchSchema`, `itemSchema`, …) | `zod` |
 | `types.ts` | 113 | Tipos inferidos del contrato y contratos de props de componentes y service | `DocumentData`, `DocumentItem`, `Facet`, `Tone`, `ReadDocumentResult`, `ListedDocument`, `CheckReport`, `CardProps`, `FilterBarProps`, `DossierBrowserProps`, `DossierDocumentProps`, `DocumentErrorProps` | `zod`, `schemas` |
-| `ports/document-repository.ts` | 9 | Puerto de acceso a los documentos | `DocumentRepository`, `RawReadResult` | — |
-| `services/documents-service.ts` | 135 | Lee, valida, lista y chequea documentos con el puerto | `createDocumentsService` (`readDocument`, `listDocuments`, `checkData`) | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
+| `ports/document-repository.ts` | 10 | Puerto de acceso a los documentos | `DocumentRepository` (`listSlugs`, `readRaw`, `exists`), `RawReadResult` | — |
+| `services/documents-service.ts` | 139 | Lee, valida, lista, chequea y consulta existencia con el puerto | `createDocumentsService` (`has`, `readDocument`, `listDocuments`, `checkData`) | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
 | `services/document-filters.ts` | 50 | Filtra por facetas/búsqueda y deriva opciones | `filterItems`, `facetOptions` | `types`, `utilities/text` |
 | `composition.ts` | 9 | Arma el service con el adapter fs sobre `data/` | `documentsService`, `createDocumentsService` | `infrastructure/fs/FileDocumentRepository`, `services/documents-service` |
 | `components/Card.tsx` | 143 | Dibuja una ficha completa con badges, chips, campos, lista, avisos y links | `Card` | `types` |
@@ -128,7 +141,7 @@ const report = await documentsService.checkData();
 | `components/DossierDocument.tsx` | 57 | Encabezado (con `backHref` opcional), browser y pie del documento | `DossierDocument` | `types`, `components/DossierBrowser` |
 | `components/DocumentError.tsx` | 44 | Panel de documento inválido con issues y link de vuelta | `DocumentError` | `types` |
 | `page.tsx` | 68 | Ruta `/`: lista los documentos de `data/` | `HomePage` (default) | `next/link`, `composition` |
-| `d/[slug]/page.tsx` | 32 | Ruta `/d/[slug]`: lee en cada request, 404 o documento/error | `DocumentPage` (default) | `next/navigation`, `composition`, `components/*` |
+| `d/[slug]/page.tsx` | 34 | Ruta `/d/[slug]`: chequeo `has`, lee en cada request, 404 o documento/error | `DocumentPage` (default) | `next/navigation`, `composition`, `components/*` |
 | `d/[slug]/loading.tsx` | 5 | Estado de carga de `/d/[slug]` con `DocumentSkeleton` | `Loading` (default) | `components/skeletons/skeletonindex` |
 | `__tests__/schema.test.ts` | 102 | Casos válidos e inválidos del schema | tests | `schemas`, `examples/` |
 | `__tests__/schema.edge.test.ts` | 568 | Límites, fechas, ids, facetas, claves reservadas, enlaces y tipos | tests | `schemas` |
@@ -137,7 +150,7 @@ const report = await documentsService.checkData();
 | `__tests__/documents.test.ts` | 109 | Casos base de lectura y listado con el adapter fs | tests | `services/documents-service`, `infrastructure/fs/FileDocumentRepository` |
 | `__tests__/documents.edge.test.ts` | 247 | Slugs hostiles, JSON hostil y listado con nombres inválidos | tests | `services/documents-service`, `infrastructure/fs/FileDocumentRepository` |
 | `__tests__/check.test.ts` | 212 | Válido, JSON roto, documento inválido con issues, slug inválido, directorio vacío y fallas parciales | tests | `services/documents-service`, `infrastructure/fs/FileDocumentRepository` |
-| `README.md` | 203 | Este documento | — | — |
+| `README.md` | 230 | Este documento | — | — |
 | `tests.md` | 182 | Qué prueba cada test y qué no está cubierto | — | — |
 | `bugs.md` | 182 | Hallazgos y fixes resueltos (H1–H3, M1–M3, B1–B8) | — | — |
 
@@ -201,3 +214,17 @@ const report = await documentsService.checkData();
   desactualizada.
 - **Alternativa descartada:** mantener docs separados por carpeta interna.
 - **Costo:** tablas más largas en `tests.md` y `bugs.md`.
+
+### 404 real con `loading.tsx` vía `proxy.ts`
+
+- **Por qué:** `loading.tsx` abre un `<Suspense>` y streama el shell con status 200 antes de que la
+  página resuelva; cualquier `notFound()` posterior (incluso desde `generateMetadata`) queda como
+  soft-404. `src/proxy.ts` corre antes del render y, con `documentsService.has(slug)` (síncrono:
+  `isValidSlug` + `statSync().isFile()`), reescribe a `/__no-encontrado` para que Next responda 404
+  con el `not-found.tsx` del proyecto.
+- **Alternativa descartada:** `dynamicParams = false` + `generateStaticParams` (exigiría rebuild
+  por cada `data/<slug>.json` nuevo y rompe que el dato sea el archivo) o quitar `loading.tsx`
+  (contradice el estándar de skeletons).
+- **Costo:** un `statSync` extra por request en `/d/*` y una red de seguridad duplicada en la página
+  (`notFound()` si el archivo desaparece entre proxy y lectura); el proxy no duplica reglas, usa el
+  mismo service.

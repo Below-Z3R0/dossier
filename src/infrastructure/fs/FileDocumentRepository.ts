@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import type {
@@ -33,6 +34,14 @@ export class FileDocumentRepository implements DocumentRepository {
     } catch (error) {
       if (errorCode(error) === "ENOENT") return [];
       throw error;
+    }
+  }
+
+  exists(slug: string): boolean {
+    try {
+      return statSync(path.join(this.dataDir, `${slug}.json`)).isFile();
+    } catch {
+      return false;
     }
   }
 

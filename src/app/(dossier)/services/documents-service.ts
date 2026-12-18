@@ -13,6 +13,10 @@ const INVALID_SLUG_MESSAGE =
   "El nombre no cumple /^[a-z0-9-]+$/ (usar minúsculas, números y guiones)";
 
 export function createDocumentsService(repository: DocumentRepository) {
+  function has(slug: string): boolean {
+    return isValidSlug(slug) && repository.exists(slug);
+  }
+
   async function readDocument(slug: string): Promise<ReadDocumentResult> {
     if (!isValidSlug(slug)) {
       return {
@@ -131,5 +135,5 @@ export function createDocumentsService(repository: DocumentRepository) {
     };
   }
 
-  return { readDocument, listDocuments, checkData };
+  return { has, readDocument, listDocuments, checkData };
 }
