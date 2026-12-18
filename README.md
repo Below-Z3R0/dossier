@@ -154,7 +154,6 @@ src/app/                  Next.js 16 (App Router)
   layout.tsx              head con anti-FOUC inline, ThemeProvider padre de body, LazyMotion
   loading.tsx             HomePageSkeleton mientras carga la home
   __no-encontrado/page.tsx  ruta reservada que llama a notFound() (destino del rewrite del proxy)
-  proxy.ts                rewrite a 404 antes del render si /d/<slug> no existe
   not-found.tsx           404 con link al índice
   error.tsx               límite de error de cliente (mensaje genérico, log con tag [error])
   globals.css             tokens de Tailwind v4 y las 4 paletas
@@ -189,6 +188,7 @@ src/components/
   README.md               doc del módulo (theming, motion, skeletons, decisiones)
 src/utilities/            helpers puros (slug, normalizeText)
 src/infrastructure/fs/    FileDocumentRepository: adapter del puerto sobre node:fs
+src/proxy.ts              rewrite a 404 antes del render si /d/<slug> no existe
 docs/
   README.md               índice de la documentación
   schema.md               contrato dossier.v1
