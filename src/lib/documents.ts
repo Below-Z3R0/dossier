@@ -15,7 +15,12 @@ export type ReadDocumentResult =
   | { ok: true; document: DocumentData }
   | {
       ok: false;
-      error: "invalid_slug" | "not_found" | "invalid_json" | "invalid_document";
+      error:
+        | "invalid_slug"
+        | "not_found"
+        | "invalid_json"
+        | "invalid_document"
+        | "read_error";
       message?: string;
       issues?: DocumentIssue[];
     };
@@ -41,14 +46,21 @@ export async function readDocument(
   try {
     raw = await readFile(filePath, "utf8");
   } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+    const code =
+      error instanceof Error && "code" in error ? error.code : undefined;
+    if (code === "ENOENT" || code === "EISDIR" || code === "ENOTDIR") {
       return {
         ok: false,
         error: "not_found",
         message: `No existe data/${slug}.json`,
       };
     }
-    throw error;
+    const detail = error instanceof Error ? error.message : "Error de lectura";
+    return {
+      ok: false,
+      error: "read_error",
+      message: `No se pudo leer data/${slug}.json: ${detail}`,
+    };
   }
 
   let parsed: unknown;
