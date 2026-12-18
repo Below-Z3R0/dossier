@@ -92,7 +92,7 @@ src/dossier/              componentes puros y lógica (sin imports de Next)
   card.tsx                ficha completa
 src/lib/
   documents.ts            readDocument/listDocuments con fs y slugs seguros
-src/components/hooks/     themeProvider y useTheme (next-themes)
+src/components/hooks/     themeProvider (next-themes)
 ```
 
 - **Componentes sin lógica de negocio.** Reciben el documento validado y lo dibujan; filtrar es una
