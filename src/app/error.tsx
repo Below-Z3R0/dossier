@@ -10,7 +10,7 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    console.error("Error crítico en la página:", error);
+    console.error("[error] fallo crítico en la página:", error);
   }, [error]);
 
   return (
