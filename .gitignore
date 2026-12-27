@@ -7,4 +7,5 @@ next-env.d.ts
 *.tsbuildinfo
 .DS_Store
 AGENTS.md
-docs/graphify/graphify-out/
+docs/graphify/graphify-out/*
+!docs/graphify/graphify-out/graph.html
