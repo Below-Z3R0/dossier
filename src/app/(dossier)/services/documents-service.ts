@@ -5,6 +5,7 @@ import type {
   CheckedDocument,
   CheckFailure,
   CheckReport,
+  DocumentData,
   ListedDocument,
   ReadDocumentResult,
 } from "../types";
@@ -12,7 +13,25 @@ import type {
 const INVALID_SLUG_MESSAGE =
   "El nombre no cumple /^[a-z0-9-]+$/ (usar minúsculas, números y guiones)";
 
-export function createDocumentsService(repository: DocumentRepository) {
+export type DocumentsServiceOptions = {
+  extensionExists?: (src: string) => boolean;
+};
+
+export function createDocumentsService(
+  repository: DocumentRepository,
+  options: DocumentsServiceOptions = {},
+) {
+  function missingExtensions(
+    document: DocumentData,
+  ): { id: string; src: string }[] {
+    if (document.schema !== "dossier.v2") return [];
+    const exists = options.extensionExists;
+    if (!exists) return [];
+    return (document.extensions ?? [])
+      .filter((extension) => !exists(extension.src))
+      .map((extension) => ({ id: extension.id, src: extension.src }));
+  }
+
   function has(slug: string): boolean {
     return isValidSlug(slug) && repository.exists(slug);
   }
@@ -67,7 +86,7 @@ export function createDocumentsService(repository: DocumentRepository) {
       return {
         ok: false,
         error: "invalid_document",
-        message: `El documento no cumple dossier.v1 (${issues.length} errores)`,
+        message: `El documento no cumple dossier.v1/dossier.v2 (${issues.length} errores)`,
         issues,
       };
     }
@@ -112,6 +131,23 @@ export function createDocumentsService(repository: DocumentRepository) {
     for (const entry of listed) {
       const file = `${entry.slug}.json`;
       if (entry.ok) {
+        const missing = missingExtensions(entry.document);
+        if (missing.length > 0) {
+          for (const extension of missing) {
+            failures.push({
+              file,
+              error: "missing_extension",
+              message: `No existe extensions/${extension.src}.html`,
+              issues: [
+                {
+                  path: `extensions.${extension.id}.src`,
+                  message: `Falta extensions/${extension.src}.html`,
+                },
+              ],
+            });
+          }
+          continue;
+        }
         documents.push({
           file,
           title: entry.document.meta.title,

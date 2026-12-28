@@ -10,6 +10,7 @@ const extensionsService = createExtensionsService(
 
 export const documentsService = createDocumentsService(
   new FileDocumentRepository(path.join(process.cwd(), "data")),
+  { extensionExists: (src) => extensionsService.exists(src) },
 );
 
 export { createDocumentsService, extensionsService };
