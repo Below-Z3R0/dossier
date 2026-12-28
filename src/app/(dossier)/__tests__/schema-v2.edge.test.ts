@@ -64,18 +64,14 @@ describe("schema.v2 · longitudes límite de los campos nuevos", () => {
 
   test("el título de extensión de 80 caracteres se acepta", () => {
     const doc = baseV2({
-      extensions: [
-        { id: "g", title: "x".repeat(80), src: "g", kind: "embed" },
-      ],
+      extensions: [{ id: "g", title: "x".repeat(80), src: "g", kind: "embed" }],
     });
     expect(documentSchema.safeParse(doc).success).toBe(true);
   });
 
   test("el título de extensión de 81 caracteres se rechaza en extensions.0.title", () => {
     const doc = baseV2({
-      extensions: [
-        { id: "g", title: "x".repeat(81), src: "g", kind: "embed" },
-      ],
+      extensions: [{ id: "g", title: "x".repeat(81), src: "g", kind: "embed" }],
     });
     expect(issuePaths(doc)).toContain("extensions.0.title");
   });
@@ -316,7 +312,9 @@ describe("schema.v2 · columnas de tabla al borde", () => {
 
   test("una columna field: con espacio tras los dos puntos se rechaza en views.0.config.columns.0", () => {
     const doc = baseV2({
-      views: [{ id: "v", mode: "table", config: { columns: ["field: Salario"] } }],
+      views: [
+        { id: "v", mode: "table", config: { columns: ["field: Salario"] } },
+      ],
     });
     expect(issuePaths(doc)).toContain("views.0.config.columns.0");
   });
@@ -561,9 +559,7 @@ describe("schema.v2 · extensiones al borde", () => {
 
   test("un kind desconocido se rechaza en extensions.0.kind", () => {
     const doc = baseV2({
-      extensions: [
-        { id: "g", title: "G", src: "g", kind: "iframe" },
-      ],
+      extensions: [{ id: "g", title: "G", src: "g", kind: "iframe" }],
     });
     expect(issuePaths(doc)).toContain("extensions.0.kind");
   });
