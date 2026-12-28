@@ -80,11 +80,13 @@ en los componentes. `docs/schema.md` es el contrato y `data/` la única entrada 
   `options.extensionExists(src)`: si está, para cada documento `dossier.v2` con `extensions`
   comprueba que el HTML exista.
 - **Salida:** `CheckReport` con `total`, `valid`, `documents` (`{ file, title, items }` de cada
-  válido) y `failures` (`{ file, error, message?, issues? }` con `file` como `<slug>.json`).
+  válido) y `failures` (`{ file, error, message?, issues? }` con `file` como `<slug>.json`). Hay a
+  lo sumo una failure por documento, así que `total === valid + failures.length`.
 - **Errores:** no lanza por documentos inválidos: cada falla queda en `failures` y no corta el
-  resto. Un directorio inexistente o vacío da `total: 0`, `valid: 0`, `failures: []`. Una extensión
-  sin archivo genera una failure `missing_extension` con mensaje `No existe extensions/<src>.html`
-  e issue en `extensions.<id>.src`; ese documento no se cuenta en `valid` ni va a `documents`.
+  resto. Un directorio inexistente o vacío da `total: 0`, `valid: 0`, `failures: []`. Los anexos
+  faltantes de un documento generan una sola failure `missing_extension` con mensaje
+  `Falta extensions/<src>.html` (o `Faltan N anexos: ...`) y un issue `extensions.<id>.src` por
+  anexo faltante; ese documento no se cuenta en `valid` ni va a `documents`.
   `readDocument` no consulta el disco de extensiones: sólo valida con Zod.
 
 ### `extensionsService` y la ruta `/e/[file]`
@@ -197,7 +199,7 @@ const report = await documentsService.checkData();
 | `types.ts` | 249 | Tipos inferidos del contrato, view-models de las vistas y contratos de props de componentes y service | `DocumentData`, `DocumentItem`, `Facet`, `Tone`, `ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`, `BoardColumn`, `TableCell`, `HierarchyNode`, `TreeLayout`, `GraphLayout`, `ReadDocumentResult`, `ListedDocument`, `CheckReport`, `CardProps`, `FilterBarProps`, `DossierBrowserProps`, `CardsViewProps`, `BoardViewProps`, `TableViewProps`, `HierarchyViewProps`, `GraphViewProps`, `ViewSwitcherProps`, `ExtensionLinkProps`, `DossierDocumentProps`, `DocumentErrorProps` | `zod`, `schemas` |
 | `ports/document-repository.ts` | 10 | Puerto de acceso a los documentos | `DocumentRepository` (`listSlugs`, `readRaw`, `exists`), `RawReadResult` | — |
 | `ports/extension-repository.ts` | 9 | Puerto de acceso a los anexos HTML | `ExtensionRepository` (`readHtml`, `exists`), `ExtensionReadResult` | — |
-| `services/documents-service.ts` | 175 | Lee, valida, lista, chequea y consulta existencia con el puerto | `createDocumentsService` (`has`, `readDocument`, `listDocuments`, `checkData`), `DocumentsServiceOptions` | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
+| `services/documents-service.ts` | 177 | Lee, valida, lista, chequea y consulta existencia con el puerto | `createDocumentsService` (`has`, `readDocument`, `listDocuments`, `checkData`), `DocumentsServiceOptions` | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
 | `services/document-filters.ts` | 50 | Filtra por facetas/búsqueda y deriva opciones | `filterItems`, `facetOptions` | `types`, `utilities/text` |
 | `services/view-models.ts` | 441 | Deriva los view-models de las vistas: vista por defecto, columnas del tablero, celdas de tabla, jerarquía, layout de árbol y layout de grafo | `resolveViews`, `resolveActiveViewId`, `viewLabel`, `boardColumns`, `tableCell`, `columnLabel`, `buildHierarchy`, `layoutTree`, `buildGraph`, `VIEW_MODE_LABELS`, constantes de celda | `types` |
 | `services/extensions-service.ts` | 22 | Valida el `src` y delega la lectura del anexo | `createExtensionsService` (`read`, `exists`) | `ports/extension-repository` |

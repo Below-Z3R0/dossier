@@ -3,7 +3,7 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (13 archivos, 200 tests)
+bun test                                        # toda la suite (13 archivos, 201 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
@@ -254,10 +254,11 @@ copias están en `dossier.v2`). El service se arma en cada test con
 | Nombre de archivo inválido da `invalid_slug` | Nombre con mayúscula | `Roto.json` válido por contenido | failure `file: "Roto.json"`, `error: "invalid_slug"`, mensaje con «minúsculas» |
 | Directorio inexistente o vacío | Sin documentos ni fallas | ruta ausente y dir vacío | `{ total: 0, valid: 0, documents: [], failures: [] }` |
 | Un fallo no impide reportar los demás | Mezcla y no-JSON | `a-ok.json`, `b-roto.json`, `Malo.json`, `notas.txt` | `total: 3`, `valid: 1`, fallas `b-roto.json` (`invalid_json`) y `Malo.json` (`invalid_slug`) |
-| Directorio compartido | Válidos y fallas del mismo dir | `valido.json`, `roto.json`, `invalido.json`, `Roto.json` | `total: 4`, `valid: 1`, 3 fallas |
+| Directorio compartido | Válidos y fallas del mismo dir | `valido.json`, `roto.json`, `invalido.json`, `Roto.json` | `total: 4`, `valid: 1`, 3 fallas, `total = valid + failures` |
 | Una extensión con archivo existente deja el documento válido | `extensionExists` true | documento v2 con `extensions` | `total: 1`, `valid: 1`, sin fallas |
 | Una extensión sin archivo da failure `missing_extension` | `extensionExists` false | documento v2 con `extensions` | `valid: 0`, sin `documents`, failure con issue en `extensions.grafico.src` |
 | Sin `extensionExists` el documento con extensiones sigue válido | Opción ausente | documento v2 con `extensions` | `valid: 1`, sin fallas |
+| Dos anexos faltantes dan una sola failure con dos issues | V-M4: una failure por documento | documento v2 con dos anexos ausentes | `total: 1`, `valid: 0`, una failure con issues `extensions.uno.src` y `extensions.dos.src` |
 
 ### `exists.test.ts`
 

@@ -282,6 +282,50 @@ describe("check.checkData · extensiones faltantes", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  test("dos anexos faltantes dan una sola failure con dos issues", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "dossier-check-ext-dos-"));
+    try {
+      await writeFile(
+        path.join(dir, "con-dos-extension.json"),
+        JSON.stringify({
+          schema: "dossier.v2",
+          meta: {
+            title: "Con dos anexos",
+            lang: "es",
+            generated_at: "2026-11-30",
+          },
+          items: [{ id: "a", title: "Ficha A", extension: "uno" }],
+          extensions: [
+            { id: "uno", title: "Uno", src: "uno", kind: "embed" },
+            { id: "dos", title: "Dos", src: "dos", kind: "link" },
+          ],
+        }),
+      );
+      const report = await createDocumentsService(
+        new FileDocumentRepository(dir),
+        { extensionExists: () => false },
+      ).checkData();
+      expect(report.total).toBe(1);
+      expect(report.valid).toBe(0);
+      expect(report.documents).toEqual([]);
+      expect(report.failures).toHaveLength(1);
+      const failure = report.failures[0];
+      expect(failure?.file).toBe("con-dos-extension.json");
+      expect(failure?.error).toBe("missing_extension");
+      expect(failure?.message ?? "").toContain("extensions/uno.html");
+      expect(failure?.message ?? "").toContain("extensions/dos.html");
+      const issues = failure?.issues ?? [];
+      expect(issues).toHaveLength(2);
+      expect(issues.map((issue) => issue.path)).toEqual([
+        "extensions.uno.src",
+        "extensions.dos.src",
+      ]);
+      expect(report.total).toBe(report.valid + report.failures.length);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("check.checkData · directorio compartido", () => {
@@ -298,5 +342,6 @@ describe("check.checkData · directorio compartido", () => {
       "invalido.json",
       "roto.json",
     ]);
+    expect(report.total).toBe(report.valid + report.failures.length);
   });
 });

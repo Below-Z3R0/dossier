@@ -133,19 +133,21 @@ export function createDocumentsService(
       if (entry.ok) {
         const missing = missingExtensions(entry.document);
         if (missing.length > 0) {
-          for (const extension of missing) {
-            failures.push({
-              file,
-              error: "missing_extension",
-              message: `No existe extensions/${extension.src}.html`,
-              issues: [
-                {
-                  path: `extensions.${extension.id}.src`,
-                  message: `Falta extensions/${extension.src}.html`,
-                },
-              ],
-            });
-          }
+          const missingFiles = missing.map(
+            (extension) => `extensions/${extension.src}.html`,
+          );
+          failures.push({
+            file,
+            error: "missing_extension",
+            message:
+              missing.length === 1
+                ? `Falta ${missingFiles[0]}`
+                : `Faltan ${missing.length} anexos: ${missingFiles.join(", ")}`,
+            issues: missing.map((extension) => ({
+              path: `extensions.${extension.id}.src`,
+              message: `Falta extensions/${extension.src}.html`,
+            })),
+          });
           continue;
         }
         documents.push({
