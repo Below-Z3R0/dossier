@@ -3,7 +3,7 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (12 archivos, 195 tests)
+bun test                                        # toda la suite (13 archivos, 200 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
@@ -193,6 +193,18 @@ copias están en `dossier.v2`). El service se arma en cada test con
 | un grafo sin relaciones no deja una columna muerta | V-M1: ancho sin columna vacía | tres fichas sin aristas | `depth` 0, `x` 0, ancho de una columna |
 | las jerarquías y las huérfanas comparten la primera columna | V-M1: raíces y jerarquía | `a → b` y `c` suelta | `a` 0, `b` 1, `c` 0 |
 
+### `table-view.test.tsx`
+
+5 tests que renderizan `TableView` con `react-dom/server` (`renderToStaticMarkup`), sin DOM.
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| el anexo se muestra sin columna `title` | V-M3: el anexo no depende de las columnas | columnas `id`, `subtitle` | «Anexo: Mapa de ejemplo» y `href="/e/demo-mapa.html"` |
+| la cabecera Anexo aparece una sola vez | Columna fija final | columnas `id`, `subtitle` | un `<th scope="col">Anexo</th>` |
+| el link del anexo no se duplica en la celda de título | Sin duplicado | columnas `title`, `subtitle` | una sola aparición de «Anexo: Mapa de ejemplo» |
+| sin fichas con anexo no hay columna Anexo | Columna condicional | ficha sin anexo | sin «Anexo» ni `<th>` de anexo |
+| la fila sin anexo deja la celda vacía | Celda del anexo | dos fichas | un link y un «—» |
+
 ### `documents.test.ts`
 
 | Test | Qué prueba | Entrada | Salida esperada |
@@ -365,9 +377,10 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
 ## Qué NO está cubierto
 
 - Renderizado de componentes React (`components/Card.tsx`, `FilterBar.tsx`, `DossierBrowser.tsx`,
-  `DossierDocument.tsx`, `DocumentError.tsx`, `ViewSwitcher.tsx` y `components/views/*`): no hay
-  runner de DOM; se verifica con `bun run build`, la prueba de runtime con `curl` y el recorrido
-  manual en navegador de la ronda de vistas.
+  `DossierDocument.tsx`, `DocumentError.tsx`, `ViewSwitcher.tsx` y `components/views/*` salvo
+  `TableView`): no hay runner de DOM; `TableView` sí se renderiza con `react-dom/server` en
+  `table-view.test.tsx`. El resto se verifica con `bun run build`, la prueba de runtime con `curl`
+  y el recorrido manual en navegador de la ronda de vistas.
 - La ruta `e/[file]/route.ts`: no hay test que la invoque con un `Request` real; se verifica con
   `bun run build` (aparece como `ƒ /e/[file]`) y el comportamiento del HTML servido queda para la
   prueba de runtime con `curl` de la fase siguiente.

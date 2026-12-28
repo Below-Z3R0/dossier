@@ -143,7 +143,8 @@ en los componentes. `docs/schema.md` es el contrato y `data/` la única entrada 
 - **Anexos:** cada `extensions[]` se muestra al pie del documento con título, epígrafe y link a
   `/e/<src>.html`; los de `kind: "embed"` van en un `<details>` con un `<iframe
   sandbox="allow-scripts allow-popups allow-forms">`. Una ficha con `items[].extension` muestra el
-  link del anexo en las seis vistas.
+  link del anexo en las seis vistas; en la tabla va en una columna fija final «Anexo», que sólo
+  aparece si alguna ficha visible tiene anexo.
 - **Errores:** ninguno; un documento sin `views` se muestra en cards como antes, un `groupBy` que
   no exista deja la vista de tablero con un aviso, y las aristas cuyo extremo no está entre las
   fichas visibles se descartan.
@@ -207,7 +208,7 @@ const report = await documentsService.checkData();
 | `components/ViewSwitcher.tsx` | 35 | Conmutador de vistas: un `<button aria-pressed>` por vista (`use client`) | `ViewSwitcher` | `types`, `services/view-models` |
 | `components/views/CardsView.tsx` | 18 | Vista de fichas: una `Card` por ficha visible | `CardsView` | `types`, `components/Card` |
 | `components/views/BoardView.tsx` | 90 | Tablero por faceta: columnas con contador y tarjetas compactas | `BoardView` | `types`, `services/view-models`, `components/badge-tones`, `components/views/ExtensionLink` |
-| `components/views/TableView.tsx` | 117 | Tabla con `<caption>`, `<th scope="col">` y celdas por tipo | `TableView` | `types`, `services/view-models`, `components/badge-tones`, `components/views/ExtensionLink` |
+| `components/views/TableView.tsx` | 134 | Tabla con `<caption>`, `<th scope="col">`, celdas por tipo y columna fija de anexo | `TableView` | `types`, `services/view-models`, `components/badge-tones`, `components/views/ExtensionLink` |
 | `components/views/OutlineView.tsx` | 62 | Lista jerárquica anidada desde `buildHierarchy` | `OutlineView`, `OutlineNode` | `types`, `services/view-models`, `components/views/ExtensionLink` |
 | `components/views/MindMapView.tsx` | 97 | Mapa mental: layout de árbol, SVG de conectores y lista equivalente | `MindMapView` | `types`, `services/view-models`, `components/views/ExtensionLink`, `components/views/OutlineView` |
 | `components/views/GraphView.tsx` | 132 | Grafo por capas con aristas etiquetadas y lista equivalente | `GraphView` | `types`, `services/view-models`, `components/views/ExtensionLink` |
@@ -224,7 +225,7 @@ Fuera del dominio, el adapter `src/infrastructure/fs/FileDocumentRepository.ts` 
 `src/infrastructure/fs/FileExtensionRepository.ts` (73 líneas) implementan los dos puertos sobre
 `node:fs`.
 
-Los tests viven en `tests.md` (12 archivos) y este README se lista en `docs/README.md`.
+Los tests viven en `tests.md` (13 archivos) y este README se lista en `docs/README.md`.
 
 ## Decisiones
 

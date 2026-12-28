@@ -10,6 +10,11 @@ export function TableView({
   title,
   extensionById,
 }: TableViewProps) {
+  const showAnexo = items.some((item) => {
+    if (!item.extension) return false;
+    return extensionById?.[item.extension] !== undefined;
+  });
+
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-card">
       <table className="w-full border-collapse text-left text-sm">
@@ -27,6 +32,14 @@ export function TableView({
                 {columnLabel(column, facets)}
               </th>
             ))}
+            {showAnexo ? (
+              <th
+                scope="col"
+                className="px-4 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground"
+              >
+                Anexo
+              </th>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -45,13 +58,17 @@ export function TableView({
                     className="px-4 py-2 align-top text-foreground"
                   >
                     <TableCellView cell={tableCell(item, column, facets)} />
-                    {column === "title" && extension ? (
-                      <div className="mt-1">
-                        <ExtensionLink extension={extension} />
-                      </div>
-                    ) : null}
                   </td>
                 ))}
+                {showAnexo ? (
+                  <td className="px-4 py-2 align-top text-foreground">
+                    {extension ? (
+                      <ExtensionLink extension={extension} />
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
+                    )}
+                  </td>
+                ) : null}
               </tr>
             );
           })}
