@@ -91,8 +91,82 @@ export type CheckReport = {
   failures: CheckFailure[];
 };
 
+export type BoardColumn = {
+  key: string;
+  label: string;
+  items: DocumentItem[];
+};
+
+export type TableCell = {
+  kind: "text" | "badges" | "chips" | "links" | "empty";
+  text?: string;
+  badges?: Badge[];
+  chips?: string[];
+  links?: LinkItem[];
+};
+
+export type HierarchyNode = {
+  id: string;
+  label: string;
+  subtitle?: string;
+  item?: DocumentItem;
+  children: HierarchyNode[];
+};
+
+export type HierarchyOptions = {
+  groupBy?: string;
+  facets: Facet[];
+};
+
+export type TreeEdge = {
+  from: string;
+  to: string;
+  label?: string;
+};
+
+export type TreeNode = {
+  id: string;
+  label: string;
+  subtitle?: string;
+  item?: DocumentItem;
+  x: number;
+  y: number;
+  depth: number;
+};
+
+export type TreeLayout = {
+  nodes: TreeNode[];
+  edges: TreeEdge[];
+  width: number;
+  height: number;
+};
+
+export type GraphEdge = {
+  from: string;
+  to: string;
+  label?: string;
+};
+
+export type GraphNode = {
+  id: string;
+  item: DocumentItem;
+  x: number;
+  y: number;
+  depth: number;
+};
+
+export type GraphLayout = {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  width: number;
+  height: number;
+};
+
+export type ExtensionById = Record<string, Extension>;
+
 export type CardProps = {
   item: DocumentItem;
+  extension?: Extension;
 };
 
 export type FilterBarProps = {
@@ -111,6 +185,55 @@ export type DossierBrowserProps = {
   facets: Facet[];
   search?: Search;
   items: DocumentItem[];
+  views?: ViewSpec[];
+  relations?: RelationSpec[];
+  extensions?: Extension[];
+};
+
+export type CardsViewProps = {
+  items: DocumentItem[];
+  extensionById?: ExtensionById;
+};
+
+export type BoardViewProps = {
+  items: DocumentItem[];
+  facets: Facet[];
+  groupBy: string;
+  extensionById?: ExtensionById;
+};
+
+export type TableViewProps = {
+  items: DocumentItem[];
+  columns: string[];
+  facets: Facet[];
+  title: string;
+  extensionById?: ExtensionById;
+};
+
+export type HierarchyViewProps = {
+  items: DocumentItem[];
+  relations: RelationSpec[];
+  facets: Facet[];
+  groupBy?: string;
+  extensionById?: ExtensionById;
+};
+
+export type GraphViewProps = {
+  items: DocumentItem[];
+  relations: RelationSpec[];
+  labelEdges?: boolean;
+  extensionById?: ExtensionById;
+};
+
+export type ViewSwitcherProps = {
+  views: ViewSpec[];
+  activeId: string;
+  onChange: (viewId: string) => void;
+};
+
+export type ExtensionLinkProps = {
+  extension: Extension;
+  label?: string;
 };
 
 export type DossierDocumentProps = {
