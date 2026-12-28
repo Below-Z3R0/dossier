@@ -18,6 +18,8 @@ data/
   ronda-7.json          -> slug = nombre del archivo, /^[a-z0-9-]+$/
 examples/
   dossier-demo.json     -> ejemplo de referencia (copia exacta de data/dossier-demo.json)
+extensions/
+  grafico-ronda.html    -> anexos HTML que referencian los documentos v2
 ```
 
 - Agregar un dossier es copiar un `.json` a `data/`; `/` los lista a todos sin orden manual.
@@ -25,6 +27,7 @@ examples/
   `meta.demo: true`. Cada perfil guarda sus documentos en su propia copia de la app.
 - Si falta `facets` o `search`, el documento es válido y simplemente no muestra barra de filtros ni
   búsqueda. `meta` e `items` son obligatorios (`items` puede ser `[]`).
+- `extensions/` es opcional: sólo lo necesitan los documentos `dossier.v2` que declaran anexos.
 
 ## Flujo archivo → pantalla
 
@@ -35,11 +38,18 @@ data/<slug>.json
       -> composition.ts (documentsService con FileDocumentRepository sobre data/)
           -> ports/document-repository.ts (listSlugs, readRaw, exists)
           -> src/infrastructure/fs/FileDocumentRepository.ts (node:fs, archivo regular, sin symlinks)
-          -> JSON.parse + documentSchema.safeParse (Zod dossier.v1)
+          -> JSON.parse + documentSchema.safeParse (Zod dossier.v1/dossier.v2)
       -> ok: DossierDocument -> DossierBrowser (client, useMemo) -> FilterBar + Card
       -> fallo: DocumentError con issues (HTTP 200) o notFound() (404)
   -> src/app/(dossier)/page.tsx (índice: listDocuments())
+  -> src/app/(dossier)/e/[file]/route.ts (HTML de un anexo, con cabeceras de aislamiento)
   -> scripts/check.ts (CLI `bun run check`: checkData())
+
+extensions/<src>.html
+  -> src/app/(dossier)/e/[file]/route.ts (valida /^[a-z0-9-]+\.html$/)
+      -> composition.ts (extensionsService con FileExtensionRepository sobre extensions/)
+          -> ports/extension-repository.ts (readHtml, exists)
+          -> src/infrastructure/fs/FileExtensionRepository.ts (slug, contención en el dir, sin symlinks)
 ```
 
 Detalle del módulo, símbolos y contratos: [`../../src/app/(dossier)/README.md`](<../../src/app/(dossier)/README.md>).
@@ -53,13 +63,19 @@ Detalle del módulo, símbolos y contratos: [`../../src/app/(dossier)/README.md`
 | `invalid_slug` | el slug no cumple `/^[a-z0-9-]+$/` | 404 (el proxy ya lo filtra) |
 | `not_found` | no existe, es directorio o symlink | 404 |
 | `invalid_json` | el archivo no parsea; el detalle va al log `[documents]` | panel con mensaje genérico e issues |
-| `invalid_document` | no cumple `dossier.v1` | panel con el mensaje y los issues (`campo: mensaje`) |
+| `invalid_document` | no cumple `dossier.v1` ni `dossier.v2` | panel con el mensaje y los issues (`campo: mensaje`) |
 | `read_error` | otro error de lectura; el detalle va al log `[documents]` | panel con mensaje genérico |
 
 Reglas destacadas del contrato: fecha real `YYYY-MM-DD`, `id` de ficha/faceta
 `/^[A-Za-z0-9_-]+$/`, claves `__proto__`/`constructor`/`prototype` prohibidas, `"all"` reservado
 (solo `default`/selección), `options: []` solo en `select`, `all_label` solo en `segmented`, links
-`http`/`https` con host. El detalle completo está en [`../schema.md`](../schema.md).
+`http`/`https` con host.
+
+Reglas de `dossier.v2`: `views` con los seis modos (`cards`, `board`, `table`, `outline`, `mindmap`,
+`graph`), `relations` entre ids de ficha sin ciclos y sin pares repetidos, `extensions` con `src`
+único y `items[].extension` apuntando a un `id` declarado. Un documento `dossier.v1` con cualquiera
+de esos campos se rechaza en el campo exacto. El detalle completo está en
+[`../schema.md`](../schema.md).
 
 ## `bun run check`
 
@@ -76,6 +92,8 @@ bun run check
 - Un fallo no corta el listado de los demás archivos.
 - Un nombre de archivo inválido (mayúsculas, `_`, espacios) aparece como `invalid_slug` en vez de
   desaparecer.
+- `missing_extension`: el documento declara un anexo cuyo archivo no está en `extensions/`. El
+  documento no se cuenta como válido y el issue apunta a `extensions.<id>.src`.
 
 ## Filtrado y búsqueda
 

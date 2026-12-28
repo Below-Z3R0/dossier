@@ -41,10 +41,10 @@ No hay `molecules/` ni `organisms/` compartidos todavía: la UI que existe o es 
 
 ## Barrel
 
-`src/components/components.ts` es la API pública del sistema de diseño:
+`src/components/client-components.ts` es la API pública del sistema de diseño:
 
 ```tsx
-import { ThemeSwitcher } from "@/components/components";
+import { ThemeSwitcher } from "@/components/client-components";
 ```
 
 El barrel reexporta componentes client y server; si Turbopack falla en SSR con
@@ -88,7 +88,8 @@ d/[slug]/page.tsx              (server)
 1. Definí si es `atom`, `molecule` u `organism` y creá el archivo con nombre PascalCase.
 2. Declaralé props en `src/components/types.ts` y tipá `Record<...>` si tiene variantes.
 3. Usá solo tokens de `globals.css`; nada de colores hardcodeados.
-4. Exportalo en `src/components/components.ts`.
+4. Exportalo en `src/components/client-components.ts` (si es cliente) o en
+   `src/components/scheletons.ts` (si es un skeleton).
 5. Si es una vista nueva, agregá su skeleton en `skeletons/` y exportalo en `skeletonindex.tsx`.
 6. Actualizá `src/components/README.md` (tabla de archivos con `wc -l` real) y corré las
    verificaciones.

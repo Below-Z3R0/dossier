@@ -16,6 +16,8 @@ variables de `src/app/globals.css`; documentos relacionados: `docs/README.md` y
   `bg-card`, `text-foreground`, `hover:bg-hover`, `bg-pressed`, `bg-popover`).
 - No aporta primitivas de animación sin uso (`SectionReveal`, `TextReveal`, `StaggerGroup`,
   `BackgroundFX`, etc.): solo `domAnimation`, `LazyMotion` y los skeletons.
+- No tiene un barrel único: la UI cliente se importa de `client-components.ts` y los skeletons de
+  `scheletons.ts`.
 - No monta el `ThemeProvider` ni el script anti-FOUC: eso vive en `src/app/layout.tsx`.
 - No tiene iconos propios ni usa librerías de iconos; los símbolos son texto (`◐`, `✓`).
 
@@ -51,7 +53,8 @@ variables de `src/app/globals.css`; documentos relacionados: `docs/README.md` y
   `DocumentSkeleton` no reciben props.
 - **Salida:** `SkeletonPulse` es un bloque `animate-pulse rounded-md bg-muted`; `HomePageSkeleton`
   replica encabezado y tres tarjetas de la home; `DocumentSkeleton` replica encabezado, barra de
-  filtros y 3 fichas fantasma. `skeletonindex.tsx` re-exporta los tres.
+  filtros y 3 fichas fantasma. `skeletons/skeletonindex.tsx` re-exporta los tres y el barrel
+  `scheletons.ts` los expone al resto de la app.
 - **Errores:** ninguno; los skeletons son Server Components sin `<main>` ni `id="main-content"` para
   no duplicar landmarks mientras `loading.tsx` reemplaza la página. `animate-pulse` de Tailwind es
   el único pulso y está permitido; no hay loops propios.
@@ -59,9 +62,13 @@ variables de `src/app/globals.css`; documentos relacionados: `docs/README.md` y
 ## Cómo lo consume otro módulo
 
 ```tsx
-import { domAnimation, LazyMotion, ThemeSwitcher } from "@/components/components";
+import {
+  domAnimation,
+  LazyMotion,
+  ThemeSwitcher,
+} from "@/components/client-components";
 import { ThemeProvider } from "@/components/hooks/themeProvider";
-import { DocumentSkeleton } from "@/components/skeletons/skeletonindex";
+import { DocumentSkeleton } from "@/components/scheletons";
 
 <ThemeProvider attribute="class" defaultTheme="system" enableSystem themes={[...]} disableTransitionOnChange>
   <LazyMotion features={domAnimation} strict>
@@ -72,13 +79,13 @@ import { DocumentSkeleton } from "@/components/skeletons/skeletonindex";
 ```
 
 - `src/app/layout.tsx` importa `ThemeProvider`, `ThemeSwitcher`, `LazyMotion` y `domAnimation`; el
-  resto de componentes de la app importa `ThemeSwitcher` desde el barrel `@/components/components` o
-  los skeletons desde `@/components/skeletons/skeletonindex`.
+  resto de componentes de la app importa `ThemeSwitcher` desde el barrel
+  `@/components/client-components` o los skeletons desde `@/components/scheletons`.
 - `src/app/loading.tsx` devuelve `<HomePageSkeleton />`; `src/app/(dossier)/d/[slug]/loading.tsx`
   devuelve `<DocumentSkeleton />`.
 - Los hooks y el átomo llevan `"use client"` en la hoja más baja (`themeProvider.tsx`,
-  `useTheme.tsx`, `ThemeSwitcher.tsx`, `Animations.tsx`); `components.ts`, `types.ts`,
-  `theming.v2.ts` y los skeletons se importan como Server Components.
+  `useTheme.tsx`, `ThemeSwitcher.tsx`, `Animations.tsx`); `client-components.ts`, `scheletons.ts`,
+  `types.ts`, `theming.v2.ts` y los skeletons se importan como Server Components.
 - `theming.v2.ts` no se importa en runtime: es documentación ejecutable con `Theme`, `ThemeToken`
   (45 tokens, los mismos de `globals.css`), `TailwindUtility`, `THEME_PALETTES` y
   `ALL_TAILWIND_UTILITIES`.
@@ -87,14 +94,15 @@ import { DocumentSkeleton } from "@/components/skeletons/skeletonindex";
 
 | Archivo | Líneas | Qué hace | Expone | Depende de |
 |---|---|---|---|---|
-| `components.ts` | 2 | Barrel de la UI compartida | `domAnimation`, `LazyMotion`, `ThemeSwitcher` | `animations/Animations`, `atoms/ThemeSwitcher` |
+| `client-components.ts` | 2 | Barrel de la UI cliente | `domAnimation`, `LazyMotion`, `ThemeSwitcher` | `animations/Animations`, `atoms/ThemeSwitcher` |
+| `scheletons.ts` | 5 | Barrel de los skeletons | `DocumentSkeleton`, `HomePageSkeleton`, `SkeletonPulse` | `skeletons/skeletonindex` |
 | `types.ts` | 3 | Contratos de props de la UI compartida | `ThemeSwitcherProps` | — |
 | `atoms/ThemeSwitcher.tsx` | 50 | Botón y menú de las 4 paletas con `aria-expanded`/`aria-pressed` | `ThemeSwitcher` | `hooks/useTheme`, `types` |
 | `hooks/themeProvider.tsx` | 25 | Envuelve `next-themes` con las 4 paletas y default `system` | `ThemeProvider` | `next-themes` |
 | `hooks/useTheme.tsx` | 37 | Hook tipado de tema con `mounted` y labels en español | `Theme`, `THEMES`, `useTheme` | `next-themes` |
 | `hooks/theming.v2.ts` | 154 | Documentación ejecutable del sistema de tokens y utilities | `Theme`, `ThemeToken`, `TailwindUtility`, `THEME_PALETTES`, `ALL_TAILWIND_UTILITIES` | — |
 | `animations/Animations.tsx` | 3 | Punto de entrada de `motion/react` para `LazyMotion` | `domAnimation`, `LazyMotion` | `motion/react` |
-| `skeletons/skeletonindex.tsx` | 3 | Barrel de skeletons | `DocumentSkeleton`, `HomePageSkeleton`, `SkeletonPulse` | `skeletons/*` |
+| `skeletons/skeletonindex.tsx` | 3 | Barrel interno de skeletons | `DocumentSkeleton`, `HomePageSkeleton`, `SkeletonPulse` | `skeletons/*` |
 | `skeletons/SkeletonPulse.tsx` | 11 | Bloque pulsante base con `bg-muted` y `animate-pulse` | `SkeletonPulse`, `SkeletonPulseProps` | — |
 | `skeletons/HomePageSkeleton.tsx` | 29 | Skeleton de la home (encabezado + 3 tarjetas) | `HomePageSkeleton` | `skeletons/SkeletonPulse` |
 | `skeletons/DocumentSkeleton.tsx` | 39 | Skeleton del documento (encabezado + filtros + 3 fichas) | `DocumentSkeleton` | `skeletons/SkeletonPulse` |
@@ -145,6 +153,17 @@ Fuera del módulo, los consumidores son `src/app/layout.tsx` (layout con `ThemeP
 - **Alternativa descartada:** poner los skeletons inline en cada `loading.tsx`.
 - **Costo:** tres bloques casi iguales en los dos skeletons; el pulso usa `animate-pulse` de
   Tailwind como el template.
+
+### Dos barrels en vez de uno
+
+- **Por qué:** el estándar separa la UI cliente de la que se puede importar como Server Component:
+  `client-components.ts` reexporta `ThemeSwitcher`, `LazyMotion` y `domAnimation` (todo lo que
+  arrastra `"use client"` o `motion`), y `scheletons.ts` reexporta los tres skeletons. Un barrel
+  único mezclaba cliente y servidor y obligaba a los `loading.tsx` a entrar por el mismo archivo.
+- **Alternativa descartada:** mantener `components.ts` con todo junto (el nombre no decía qué
+  había detrás) o duplicar los imports en cada consumidor.
+- **Costo:** un archivo más (`scheletons.ts`) y `skeletons/skeletonindex.tsx` queda como indice
+  interno de `skeletons/`.
 
 ### `ThemeSwitcherProps` con `className` opcional
 

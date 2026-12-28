@@ -15,7 +15,7 @@ infraestructura (`LazyMotion + domAnimation`); todavía no hay animaciones de en
 | Archivo | Rol |
 |---|---|
 | `src/components/animations/Animations.tsx` | `"use client"`: re-exporta `domAnimation` y `LazyMotion` de `motion/react` |
-| `src/components/components.ts` | Expone `domAnimation`, `LazyMotion` y `ThemeSwitcher` como API del sistema de diseño |
+| `src/components/client-components.ts` | Expone `domAnimation`, `LazyMotion` y `ThemeSwitcher` como API del sistema de diseño |
 | `src/app/layout.tsx` | Envuelve barra de tema y `{children}` en `<LazyMotion features={domAnimation} strict>` |
 
 ## LazyMotion + m
@@ -40,7 +40,7 @@ Usar `motion.div` dentro de `LazyMotion strict` rompe el build.
 
 1. Crear el componente en `src/components/animations/` (o entre las primitivas de
    `Animations.tsx` si es genérica) con `"use client"` si usa hooks o Motion.
-2. Importarlo desde `@/components/components` (si el barrel mezcla client y server rompe el SSR por
+2. Importarlo desde `@/components/client-components` (si el barrel mezcla client y server rompe el SSR por
    el bug de Turbopack `vercel/next.js#60449`: en ese caso importá directo del archivo).
 3. Usar `m` (nunca `motion`), variantes definidas a nivel de módulo y `viewport={{ once: true }}` en
    las animaciones de entrada.

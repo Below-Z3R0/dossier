@@ -2,11 +2,11 @@
 
 ## Qué es y por qué existe
 
-Dominio de Dossier: las dos rutas de la app (`/` y `/d/[slug]`), la validación `dossier.v1`, el
-service que lee y verifica los documentos, los componentes que dibujan el índice y el documento, y
-sus tests. Existe para que el dato viva en `data/<slug>.json` y toda la presentación y las reglas
-queden del lado del servidor sin tocar disco en los componentes. `docs/schema.md` es el contrato y
-`data/` la única entrada de datos.
+Dominio de Dossier: las rutas de la app (`/`, `/d/[slug]` y `/e/[file]`), la validación
+`dossier.v1`/`dossier.v2`, el service que lee y verifica los documentos, el servicio de anexos HTML,
+los componentes que dibujan el índice y el documento, y sus tests. Existe para que el dato viva en
+`data/<slug>.json` y toda la presentación y las reglas queden del lado del servidor sin tocar disco
+en los componentes. `docs/schema.md` es el contrato y `data/` la única entrada de datos.
 
 ## Qué NO hace
 
@@ -15,22 +15,34 @@ queden del lado del servidor sin tocar disco en los componentes. `docs/schema.md
 - No importa Next en `components/`: `Card`, `FilterBar`, `DossierBrowser`, `DossierDocument` y
   `DocumentError` reciben props tipadas desde `types.ts`; el `<a href="/">` es HTML plano.
 - No renderiza HTML ni Markdown del JSON: todo string sale como texto de React.
-- No tiene layouts alternativos (`table`, `timeline`), export de HTML, persistencia de filtros ni
-  tema propio: el tema es de `src/app/layout.tsx` y `src/components/`.
+- No tiene todavía vistas alternativas en la UI (`table`, `timeline`), export de HTML, persistencia
+  de filtros ni tema propio: el tema es de `src/app/layout.tsx` y `src/components/`. El contrato
+  `dossier.v2` ya declara `views`, pero el render de las vistas es de la fase siguiente.
 - No escribe archivos, no hace red ni usa base de datos o estado global.
 
 ## Features
 
-### Validación `dossier.v1` (`schemas.ts`)
+### Validación `dossier.v1` y `dossier.v2` (`schemas.ts`)
 
 - **Entrada:** `unknown` (resultado de `JSON.parse`) en `documentSchema.safeParse`.
-- **Salida:** `DocumentData` inferido en `types.ts` o issues de Zod (`path` + `message`).
 - **Errores:** fecha calendario real (`YYYY-MM-DD`), `id` de ficha y faceta `/^[A-Za-z0-9_-]+$/`,
   ids y claves de faceta reservadas (`__proto__`, `constructor`, `prototype`) rechazadas, `"all"`
   prohibido como `option.value` y como valor de `item.facets`, `options: []` solo en `select` y
   obligatorio no vacío en `segmented`, `all_label` solo en `segmented`, `default` validado contra
   las opciones cuando existen (en `select` con `options: []` se acepta cualquiera), textos
   obligatorios con `trim().min(1)`, `href` http/https con host normalizado.
+- **Salida:** `DocumentData` inferido en `types.ts` o issues de Zod (`path` + `message`).
+- **v2:** suma `views` (seis modos: `cards`, `board`, `table`, `outline`, `mindmap`, `graph`),
+  `relations` (aristas entre `items[].id`, sin ciclos ni pares repetidos), `extensions` (anexos HTML
+  con `src` único) y `items[].extension` (referencia a un `extensions[].id` declarado). Las
+  referencias cruzadas (faceta del `groupBy`, columnas `facet:`/`field:`, `id` de ficha de una
+  relación, `default` único, in-degree de las vistas jerárquicas) se validan en `superRefine` con
+  el `path` exacto del campo: `views[i].config.groupBy`, `views[i].config.columns[j]`,
+  `relations[i].from`, `items[i].extension`, etc.
+- **v1 no admite los campos de v2:** un documento `dossier.v1` con `views`, `relations`,
+  `extensions` o `items[].extension` se rechaza en ese campo con un mensaje que pide `dossier.v2`;
+  no se ignoran en silencio. Un `schema` distinto de `dossier.v1`/`dossier.v2` se rechaza en
+  `schema`.
 
 ### `documentsService.readDocument(slug)`
 
@@ -42,7 +54,7 @@ queden del lado del servidor sin tocar disco en los componentes. `docs/schema.md
   (`No se pudo leer data/<slug>.json`) y `console.error("[documents] ...", detail)` en el server
   para cualquier otro fallo, `invalid_json` con mensaje genérico (`El archivo no es JSON válido`) y
   log `[documents]`, `invalid_document` con `issues` (`path` + `message`) y mensaje
-  `El documento no cumple dossier.v1 (N errores)`.
+  `El documento no cumple dossier.v1/dossier.v2 (N errores)`.
 
 ### `documentsService.has(slug)`
 
@@ -64,11 +76,29 @@ queden del lado del servidor sin tocar disco en los componentes. `docs/schema.md
 
 ### `documentsService.checkData()`
 
-- **Entrada:** sin argumentos; recorre `listDocuments()`.
+- **Entrada:** sin argumentos; recorre `listDocuments()`. El service puede recibir
+  `options.extensionExists(src)`: si está, para cada documento `dossier.v2` con `extensions`
+  comprueba que el HTML exista.
 - **Salida:** `CheckReport` con `total`, `valid`, `documents` (`{ file, title, items }` de cada
   válido) y `failures` (`{ file, error, message?, issues? }` con `file` como `<slug>.json`).
 - **Errores:** no lanza por documentos inválidos: cada falla queda en `failures` y no corta el
-  resto. Un directorio inexistente o vacío da `total: 0`, `valid: 0`, `failures: []`.
+  resto. Un directorio inexistente o vacío da `total: 0`, `valid: 0`, `failures: []`. Una extensión
+  sin archivo genera una failure `missing_extension` con mensaje `No existe extensions/<src>.html`
+  e issue en `extensions.<id>.src`; ese documento no se cuenta en `valid` ni va a `documents`.
+  `readDocument` no consulta el disco de extensiones: sólo valida con Zod.
+
+### `extensionsService` y la ruta `/e/[file]`
+
+- **Entrada:** `extensionsService.read(src)` con `src` de `/^[a-z0-9-]+$/`; el service valida el
+  `src` antes de delegar en el puerto.
+- **Salida:** `{ ok: true, html }` o `{ ok: false, error: "not_found" }` o
+  `{ ok: false, error: "read_error", detail }`. La ruta `e/[file]/route.ts` acepta sólo
+  `/^[a-z0-9-]+\.html$/`, devuelve 404 si no matchea o no existe, 500 (con log `[extensions]`) si
+  hay error de lectura y 200 con `Content-Type: text/html; charset=utf-8`,
+  `Content-Security-Policy: sandbox allow-scripts allow-popups allow-forms`,
+  `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` y `Referrer-Policy: no-referrer`.
+- **Errores:** el adapter resuelve el path y verifica contención dentro de `extensions/`, sólo
+  acepta archivos regulares (sin symlinks) y mapea `ENOENT`/`EISDIR`/`ENOTDIR` a `not_found`.
 
 ### Render de documento e índice
 
@@ -110,13 +140,15 @@ const report = await documentsService.checkData();
 ```
 
 - `documentsService` es la única instancia productiva: `composition.ts` arma
-  `createDocumentsService(new FileDocumentRepository(path.join(process.cwd(), "data")))` y
-  re-exporta `createDocumentsService` para tests o para un adapter distinto. Cambiar de origen es
+  `createDocumentsService(new FileDocumentRepository(path.join(process.cwd(), "data")), { extensionExists: (src) => extensionsService.exists(src) })`
+  y re-exporta `createDocumentsService` para tests o para un adapter distinto. Cambiar de origen es
   cambiar el adapter y `composition.ts`, no el dominio.
+- `extensionsService` se arma en el mismo `composition.ts` sobre
+  `new FileExtensionRepository(path.join(process.cwd(), "extensions"))`.
 - `page.tsx` y `d/[slug]/page.tsx` son Server Components que llaman al service y pasan props;
   `scripts/check.ts` usa `documentsService.checkData()` e imprime el reporte (exit 1 con fallas);
   `src/proxy.ts` consulta `documentsService.has(slug)` para el 404 previo al streaming.
-- `createDocumentsService(repository)` devuelve `{ has, readDocument, listDocuments, checkData }`;
+- `createDocumentsService(repository, options?)` devuelve `{ has, readDocument, listDocuments, checkData }`;
   los tests inyectan `new FileDocumentRepository(dir)` con un `mkdtemp` y no dependen del `data/`
   real salvo el caso del demo.
 - El puerto (`ports/document-repository.ts`) expone `listSlugs()` (slugs de los `.json` regulares),
@@ -124,20 +156,27 @@ const report = await documentsService.checkData();
   `exists(slug): boolean` síncrono (archivo regular vía `lstat`, sin seguir symlinks). El adapter
   `src/infrastructure/fs/FileDocumentRepository.ts` (sobre `node:fs` / `node:fs/promises`) valida el
   slug con `isValidSlug` en `exists` y `readRaw`, y solo importa el puerto y `@/utilities/slug`.
+- El puerto de anexos (`ports/extension-repository.ts`) expone `readHtml(src)` con
+  `ExtensionReadResult` (`ok` con `html`, `not_found` o `read_error` con `detail`) y
+  `exists(src): boolean` síncrono. El adapter `src/infrastructure/fs/FileExtensionRepository.ts`
+  valida el `src` con `/^[a-z0-9-]+$/`, resuelve el path y verifica contención dentro del
+  directorio base, y sólo acepta archivos regulares vía `lstat` (sin symlinks).
 - Helpers compartidos fuera del dominio: `src/utilities/slug.ts` (`SLUG_PATTERN`, `isValidSlug`) y
   `src/utilities/text.ts` (`normalizeText`), sin dependencias del dominio. La UI compartida
-  (`ThemeSwitcher`) se importa desde el barrel `src/components/components.ts`.
+  (`ThemeSwitcher`) se importa desde el barrel `src/components/client-components.ts`.
 
 ## Archivos
 
 | Archivo | Líneas | Qué hace | Expone | Depende de |
 |---|---|---|---|---|
-| `schemas.ts` | 260 | Valida `dossier.v1` con Zod y aplica reglas cruzadas | esquemas (`documentSchema`, `metaSchema`, `facetSchema`, `searchSchema`, `itemSchema`, …) | `zod` |
-| `types.ts` | 113 | Tipos inferidos del contrato y contratos de props de componentes y service | `DocumentData`, `DocumentItem`, `Facet`, `Tone`, `ReadDocumentResult`, `ListedDocument`, `CheckReport`, `CardProps`, `FilterBarProps`, `DossierBrowserProps`, `DossierDocumentProps`, `DocumentErrorProps` | `zod`, `schemas` |
+| `schemas.ts` | 709 | Valida `dossier.v1` y `dossier.v2` con Zod y aplica las reglas cruzadas | esquemas (`documentSchema`, `metaSchema`, `facetSchema`, `searchSchema`, `itemSchema`, `viewSchema`, `viewModeSchema`, `relationSchema`, `extensionSchema`, `extensionKindSchema`, `tableColumnSchema`, …) y tipos (`ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`) | `zod` |
+| `types.ts` | 126 | Tipos inferidos del contrato y contratos de props de componentes y service | `DocumentData`, `DocumentItem`, `Facet`, `Tone`, `ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`, `ReadDocumentResult`, `ListedDocument`, `CheckReport`, `CardProps`, `FilterBarProps`, `DossierBrowserProps`, `DossierDocumentProps`, `DocumentErrorProps` | `zod`, `schemas` |
 | `ports/document-repository.ts` | 10 | Puerto de acceso a los documentos | `DocumentRepository` (`listSlugs`, `readRaw`, `exists`), `RawReadResult` | — |
-| `services/documents-service.ts` | 139 | Lee, valida, lista, chequea y consulta existencia con el puerto | `createDocumentsService` (`has`, `readDocument`, `listDocuments`, `checkData`) | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
+| `ports/extension-repository.ts` | 9 | Puerto de acceso a los anexos HTML | `ExtensionRepository` (`readHtml`, `exists`), `ExtensionReadResult` | — |
+| `services/documents-service.ts` | 175 | Lee, valida, lista, chequea y consulta existencia con el puerto | `createDocumentsService` (`has`, `readDocument`, `listDocuments`, `checkData`), `DocumentsServiceOptions` | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
 | `services/document-filters.ts` | 50 | Filtra por facetas/búsqueda y deriva opciones | `filterItems`, `facetOptions` | `types`, `utilities/text` |
-| `composition.ts` | 9 | Arma el service con el adapter fs sobre `data/` | `documentsService`, `createDocumentsService` | `infrastructure/fs/FileDocumentRepository`, `services/documents-service` |
+| `services/extensions-service.ts` | 22 | Valida el `src` y delega la lectura del anexo | `createExtensionsService` (`read`, `exists`) | `ports/extension-repository` |
+| `composition.ts` | 16 | Arma los services con los adapters fs sobre `data/` y `extensions/` | `documentsService`, `extensionsService`, `createDocumentsService` | `infrastructure/fs/FileDocumentRepository`, `infrastructure/fs/FileExtensionRepository`, `services/documents-service`, `services/extensions-service` |
 | `components/Card.tsx` | 143 | Dibuja una ficha completa con badges, chips, campos, lista, avisos y links | `Card` | `types` |
 | `components/FilterBar.tsx` | 109 | Barra de filtros y búsqueda con controles nativos (`use client`) | `FilterBar` | `types` |
 | `components/DossierBrowser.tsx` | 58 | Islote con estado de filtros, `useMemo` y estados vacíos | `DossierBrowser` | `types`, `services/document-filters`, `components/Card`, `components/FilterBar` |
@@ -145,9 +184,14 @@ const report = await documentsService.checkData();
 | `components/DocumentError.tsx` | 44 | Panel de documento inválido con issues y link de vuelta | `DocumentError` | `types` |
 | `page.tsx` | 68 | Ruta `/`: lista los documentos de `data/` | `HomePage` (default) | `next/link`, `composition` |
 | `d/[slug]/page.tsx` | 34 | Ruta `/d/[slug]`: chequeo `has`, lee en cada request, 404 o documento/error | `DocumentPage` (default) | `next/navigation`, `composition`, `components/*` |
-| `d/[slug]/loading.tsx` | 5 | Estado de carga de `/d/[slug]` con `DocumentSkeleton` | `Loading` (default) | `components/skeletons/skeletonindex` |
+| `d/[slug]/loading.tsx` | 5 | Estado de carga de `/d/[slug]` con `DocumentSkeleton` | `Loading` (default) | `components/scheletons` |
+| `e/[file]/route.ts` | 44 | Ruta `/e/[file]`: sirve el HTML del anexo con cabeceras de aislamiento | `GET` | `composition` |
 
-Los tests viven en `tests.md` (9 archivos) y este README se lista en `docs/README.md`.
+Fuera del dominio, el adapter `src/infrastructure/fs/FileDocumentRepository.ts` (79 líneas) y
+`src/infrastructure/fs/FileExtensionRepository.ts` (73 líneas) implementan los dos puertos sobre
+`node:fs`.
+
+Los tests viven en `tests.md` (11 archivos) y este README se lista en `docs/README.md`.
 
 ## Decisiones
 
@@ -209,6 +253,38 @@ Los tests viven en `tests.md` (9 archivos) y este README se lista en `docs/READM
   documentación cruzada desactualizada.
 - **Alternativa descartada:** mantener docs separados por carpeta interna.
 - **Costo:** tablas más largas en `tests.md` y `bugs.md`.
+
+### `dossier.v2` como versión aparte y no como campos opcionales en `v1`
+
+- **Por qué:** el encargo separa el contrato: un documento `dossier.v1` que traiga `views`,
+  `relations`, `extensions` o `items[].extension` se rechaza en ese campo, con un mensaje que pide
+  `dossier.v2`. Con una única versión y campos opcionales, esos campos entrarían en silencio y
+  un `v1` vieja se rendería distinto según el lector.
+- **Alternativa descartada:** un solo `schema` con `views?`/`relations?`/`extensions?` opcionales
+  (más simple de validar, pero mezcla dos contratos y hace el error invisible).
+- **Costo:** dos ramas de schema en `schemas.ts` y un `discriminatedUnion` por versión; el
+  `superRefine` común se factorizó para no duplicar las reglas de facetas e items.
+
+### Las referencias de `views` se validan contra el documento, no en el shape
+
+- **Por qué:** una columna `facet:<id>` o `field:<label>` y un `groupBy` sólo tienen sentido
+  respecto del documento que los declara. El shape de Zod no puede saberlo, así que la comprobación va
+  en el `superRefine` del documento, donde sí se puede reportar el `path` exacto
+  (`views[i].config.columns[j]`, `views[i].config.groupBy`).
+- **Alternativa descartada:** validar la referencia en el renderer, que recién entonces avisaría
+  al usuario y no dejaría el JSON inválido servible.
+- **Costo:** el `superRefine` de v2 es más largo que el de v1 y necesita el índice de facetas,
+  los ids de ficha y los labels de campo.
+
+### Los anexos HTML se sirven por route handler y no desde `public/`
+
+- **Por qué:** el HTML lo escribe el agente en la capa agente y cambia seguido; el route handler lo
+  lee de `extensions/` con validación de contención del path y lo sirve con `CSP: sandbox`, así que
+  no puede tocar la app. La URL pública es la misma (`/e/<src>.html`) para las dos vías.
+- **Alternativa descartada:** copiar los anexos a `public/` (build por cada cambio) o servir el
+  HTML embebido en el documento (rompe la regla de que el JSON no lleva HTML).
+- **Costo:** una ruta extra, el puerto `extension-repository.ts` y su adapter; el sandbox sin
+  `allow-same-origin` implica que los anexos con JS no guardan estado.
 
 ### 404 real con `loading.tsx` vía `proxy.ts`
 

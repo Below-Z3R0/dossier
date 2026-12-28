@@ -3,15 +3,16 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (9 archivos, 115 tests)
+bun test                                        # toda la suite (11 archivos, 159 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
 
-Los tests usan `bun:test`; los de documentos y check crean directorios temporales con `mkdtemp` +
-`os.tmpdir()`, limpiados en `afterAll`/`finally`. Solo `documents.test.ts` lee `data/dossier-demo.json`
-del proyecto. El service se arma en cada test con `createDocumentsService(new
-FileDocumentRepository(dir))`; ningún test toca el disco fuera del `dataDir` inyectado.
+Los tests usan `bun:test`; los de documentos, check y extensiones crean directorios temporales con
+`mkdtemp` + `os.tmpdir()`, limpiados en `afterAll`/`finally`. Solo `documents.test.ts` lee
+`data/dossier-demo.json` del proyecto. El service se arma en cada test con
+`createDocumentsService(new FileDocumentRepository(dir))`; ningún test toca el disco fuera del
+`dataDir` inyectado.
 
 ## Casos
 
@@ -21,7 +22,7 @@ FileDocumentRepository(dir))`; ningún test toca el disco fuera del `dataDir` in
 |---|---|---|---|
 | acepta el documento demo completo | Esquema completo sobre el ejemplo real | `examples/dossier-demo.json` | `success: true`, 8 items, 3 facetas |
 | acepta el ejemplo mínimo | Campos obligatorios sueltos | documento de 2 items | `success: true` |
-| rechaza schema desconocido | Literal de versión | `schema: "dossier.v2"` | `success: false` |
+| rechaza schema desconocido | Literal de versión | `schema: "dossier.v3"` | `success: false` |
 | rechaza id de ficha duplicado | Unicidad de `items[].id` | dos items con id `a` | `success: false` |
 | rechaza faceta no declarada | Referencia cruzada | item con `facets.plan` sin facetas | `success: false` |
 | rechaza link que no es http ni https | Protocolo del enlace | `javascript:alert(1)` | `success: false` |
@@ -61,6 +62,57 @@ FileDocumentRepository(dir))`; ningún test toca el disco fuera del `dataDir` in
 | acepta `items: []` | Documento sin fichas válido | `items: []` | `success: true` |
 | rechaza tipos incorrectos | 16 casos: items objeto, chips número, fields número, badges tone número, meta.lang, demo string, search `{}`, facets objeto, kind `buttons`, pending string, callout text número, list número | lista de 16 | todos `success: false` |
 | ignora campos desconocidos | `z.object` no strict (strip) | `sorpresa`, `meta.extra`, item `html` | `success: true` y claves ausentes en `data` |
+
+### `schema-v2.test.ts`
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| un documento v1 con meta e items se acepta | v1 intacto | documento v1 mínimo | `success: true` |
+| v1 con views se rechaza en views | v1 no admite campos de v2 | `views: [{ id, mode }]` | issue en `views` |
+| v1 con relations se rechaza en relations | v1 no admite campos de v2 | `relations: [{ from, to }]` | issue en `relations` |
+| v1 con extensions se rechaza en extensions | v1 no admite campos de v2 | `extensions: [{ id, title, src, kind }]` | issue en `extensions` |
+| v1 con items[].extension se rechaza en items[i].extension | v1 no admite campos de v2 | item con `extension` | issue en `items.0.extension` |
+| el mensaje pide dossier.v2 y está en español | Mensaje del issue | v1 con `views` | mensaje con `dossier.v2` |
+| un documento v2 con las seis vistas se acepta | v2 completo | `cards`, `board`, `table`, `outline`, `mindmap`, `graph` | `success: true` |
+| un documento v2 sin views ni relations ni extensions se acepta | v2 mínimo | solo `meta` e `items` | `success: true` |
+| items[].extension a una extensión declarada se acepta | Referencia cruzada | item con `extension: "grafico"` | `success: true` |
+| mode desconocido | Discriminante de la vista | `mode: "galaxy"` | issue en `views.0.mode` |
+| config en cards | `cards` sin config | `config: { groupBy }` | issue en `views.0.config` |
+| groupBy inexistente | Faceta declarada | `groupBy: "fantasma"` | issue en `views.0.config.groupBy` |
+| columna facet: inexistente | Faceta declarada | `"facet:fantasma"` | issue en `views.0.config.columns.1` |
+| columna field: inexistente | Label de un campo | `"field:Antigüedad"` | issue en `views.0.config.columns.1` |
+| columna duplicada | Unicidad de columnas | `["title", "title"]` | issue en `views.0.config.columns.1` |
+| columna inválida | Columna base o prefijo | `"inventada"` | issue en `views.0.config.columns.0` |
+| table sin columnas | Mínimo de columnas | `columns: []` | issue en `views.0.config.columns` |
+| dos vistas con default true | Un solo default | dos vistas `default: true` | issue en `views.1.default` |
+| id de vista duplicado | Unicidad de `views[].id` | dos vistas con id `v` | issue en `views.1.id` |
+| graph sin relaciones | Vista graph exige aristas | `mode: "graph"` sin `relations` | issue en `views.0.mode` |
+| relación a un id inexistente (from) | Referencia a ficha | `from: "fantasma"` | issue en `relations.0.from` |
+| relación a un id inexistente (to) | Referencia a ficha | `to: "fantasma"` | issue en `relations.0.to` |
+| relación a sí misma | `from !== to` | `from: "a", to: "a"` | issue en `relations.0.to` |
+| par de relaciones duplicado | Sin pares repetidos | dos aristas `a → b` | issue en `relations.1.to` |
+| ciclo de relaciones | Sin ciclos (DFS) | `a → b`, `b → a` | issue en `relations.1.to` |
+| in-degree mayor a uno con vista mindmap | Vista jerárquica sin `groupBy` | dos aristas hacia `b` | issue en `relations.1.to` |
+| src inválido | Patrón del archivo | `src: "Grafico_1"` | issue en `extensions.0.src` |
+| src duplicado | Unicidad de `src` | dos extensiones con el mismo `src` | issue en `extensions.1.src` |
+| id de extensión duplicado | Unicidad de `extensions[].id` | dos extensiones con id `grafico` | issue en `extensions.1.id` |
+| item.extension que no declara ninguna extensión | Referencia a extensión | item con `extension: "grafico"` sin `extensions` | issue en `items.0.extension` |
+
+### `extensions.test.ts`
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| lee el HTML de una extensión válida | Lectura real | `grafico.html` en el dir | `ok: true` con el HTML |
+| un src inválido devuelve not_found | Patrón `/^[a-z0-9-]+$/` | `"Grafico_1"` | `not_found` |
+| un src con traversal devuelve not_found | Contención del path | `"../secreto"`, `".."`, `"a/b"`, `"a\\b"` | `not_found` |
+| una extensión inexistente devuelve not_found | Archivo ausente | `"no-existe"` | `not_found` |
+| un symlink devuelve not_found | Sin seguir symlinks | symlink a un `.html` real | `not_found` |
+| un directorio con nombre .html devuelve not_found | Sólo archivos regulares | `carpeta.html/` | `not_found` |
+| exists es coherente con readHtml | Coherencia del adapter | `grafico`, `no-existe`, `carpeta`, src inválido | `true`, `false`, `false`, `false` |
+| un directorio base inexistente devuelve not_found | Dir ausente | base inexistente | `not_found` y `exists` false |
+| delega la lectura de un src válido | El service no filtra lo válido | `grafico` | `ok: true` |
+| valida el src antes de delegar | Guarda del service | src inválido o traversal | `not_found` y `exists` false |
+| exists refleja el repositorio | Delegación | `grafico`, `no-existe` | `true`, `false` |
 
 ### `search.test.ts`
 
@@ -142,11 +194,14 @@ FileDocumentRepository(dir))`; ningún test toca el disco fuera del `dataDir` in
 |---|---|---|---|
 | JSON válido reporta total, valid y documento | Reporte feliz | `ok.json` válido | `total: 1`, `valid: 1`, `failures: []`, `documents: [{ file, title, items: 2 }]` |
 | JSON roto da `invalid_json` con el archivo | Error de parseo en reporte | `roto.json` con `{ no es json` | failure con `file: "roto.json"`, `error: "invalid_json"`, `message` no vacío |
-| Documento que no valida da `invalid_document` con issues | Path y mensaje de Zod | `schema: "dossier.v2"` + meta sin `lang` | failure `invalid_document` con issues no vacíos; incluye `schema` y `meta.lang` |
+| Documento que no valida da `invalid_document` con issues | Path y mensaje de Zod | `schema: "dossier.v2"` + meta sin `lang`; `schema: "dossier.v9"` | dos failures `invalid_document`; la primera con issue `meta.lang` y la segunda con issue `schema` |
 | Nombre de archivo inválido da `invalid_slug` | Nombre con mayúscula | `Roto.json` válido por contenido | failure `file: "Roto.json"`, `error: "invalid_slug"`, mensaje con «minúsculas» |
 | Directorio inexistente o vacío | Sin documentos ni fallas | ruta ausente y dir vacío | `{ total: 0, valid: 0, documents: [], failures: [] }` |
 | Un fallo no impide reportar los demás | Mezcla y no-JSON | `a-ok.json`, `b-roto.json`, `Malo.json`, `notas.txt` | `total: 3`, `valid: 1`, fallas `b-roto.json` (`invalid_json`) y `Malo.json` (`invalid_slug`) |
 | Directorio compartido | Válidos y fallas del mismo dir | `valido.json`, `roto.json`, `invalido.json`, `Roto.json` | `total: 4`, `valid: 1`, 3 fallas |
+| Una extensión con archivo existente deja el documento válido | `extensionExists` true | documento v2 con `extensions` | `total: 1`, `valid: 1`, sin fallas |
+| Una extensión sin archivo da failure `missing_extension` | `extensionExists` false | documento v2 con `extensions` | `valid: 0`, sin `documents`, failure con issue en `extensions.grafico.src` |
+| Sin `extensionExists` el documento con extensiones sigue válido | Opción ausente | documento v2 con `extensions` | `valid: 1`, sin fallas |
 
 ### `exists.test.ts`
 
@@ -245,6 +300,11 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
 - Renderizado de componentes React (`components/Card.tsx`, `FilterBar.tsx`, `DossierBrowser.tsx`,
   `DossierDocument.tsx`, `DocumentError.tsx`): no hay runner de DOM; se verifica con `bun run build`
   y la prueba de runtime con `curl`.
+- La ruta `e/[file]/route.ts`: no hay test que la invoque con un `Request` real; se verifica con
+  `bun run build` (aparece como `ƒ /e/[file]`) y el comportamiento del HTML servido queda para la
+  prueba de runtime con `curl` de la fase siguiente.
+- El in-degree de las vistas jerárquicas sólo se prueba con `mindmap` sin `groupBy`; la variante
+  `outline` usa la misma rama de código.
 - Páginas del dominio (`(dossier)/page.tsx`, `d/[slug]/page.tsx`, 404) y el proxy de punta a punta:
   cubiertos por la verificación manual de runtime con `curl` (tabla arriba), no por tests automatizados
   de HTTP; `proxy.edge.test.ts` invoca `proxy()` directo con `NextRequest`, sin servidor.
@@ -261,6 +321,8 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
 - `read_error` (permisos `EACCES` en `readFile`) y `listDocuments` cuando `readdir` falla con algo
   distinto de `ENOENT` (se re-lanza): las ramas existen en el service y el adapter, sin test que las
   dispare; `EISDIR` cubre el caso de error de `readFile` en el edge test.
+- El `read_error` de `FileExtensionRepository` (misma rama sin test que la dispare) y el log
+  `[extensions]` de la ruta `/e/[file]`.
 - Salida por consola y código de salida de `scripts/check.ts`: se verifica a mano con `bun run check`.
 - Límites de tamaño del documento completo (500 fichas recomendadas), longitud de `meta.source`,
   `fields[].value` vacío o array vacío, `chips` vacío: sin regla en el schema.
