@@ -3,7 +3,7 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (12 archivos, 191 tests)
+bun test                                        # toda la suite (12 archivos, 195 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
@@ -152,7 +152,7 @@ copias están en `dossier.v2`). El service se arma en cada test con
 
 ### `views.test.ts`
 
-32 tests sobre los view-models puros de `services/view-models.ts`.
+36 tests sobre los view-models puros de `services/view-models.ts`.
 
 | Test | Qué prueba | Entrada | Salida esperada |
 |---|---|---|---|
@@ -184,10 +184,14 @@ copias están en `dossier.v2`). El service se arma en cada test con
 | es determinístico | Dos llamadas iguales | mismo árbol | objetos idénticos |
 | los hijos quedan a la derecha del padre | Columnas por profundidad | `a → b` | `child.x > parent.x`, `depth` 1 |
 | las aristas unen padre e hijo | Aristas del layout | `a → b` | `[{ from: "a", to: "b" }]` |
+| los hijos salen en el orden del documento y el primero queda arriba | Reparto vertical en pre-orden | `root → h1, h2, h3` | `y(h1) = 0 < y(h2) < y(h3)` |
 | es determinístico | Dos llamadas iguales | mismo grafo | objetos idénticos |
 | descarta aristas con extremos invisibles | Aristas visibles | `a → b` y `a → fantasma` | una sola arista |
 | incluye los nodos aislados | Nodos sin aristas | tres fichas | tres nodos con `x`/`y` finitos |
 | conserva el label de la arista | `label` de la relación | `a → b` con label | `edges[0].label` |
+| las fichas sin aristas visibles quedan como raíces en la primera columna | V-M1: huérfanas como raíces | `a → b` con `b` invisible | `depth` 0, `x` 0, ancho de una columna |
+| un grafo sin relaciones no deja una columna muerta | V-M1: ancho sin columna vacía | tres fichas sin aristas | `depth` 0, `x` 0, ancho de una columna |
+| las jerarquías y las huérfanas comparten la primera columna | V-M1: raíces y jerarquía | `a → b` y `c` suelta | `a` 0, `b` 1, `c` 0 |
 
 ### `documents.test.ts`
 

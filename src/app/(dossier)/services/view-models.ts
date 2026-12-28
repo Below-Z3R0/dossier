@@ -286,13 +286,14 @@ export function layoutTree(forest: HierarchyNode[]): TreeLayout {
 
   const yById = new Map<string, number>();
   let leafSlot = 0;
+  for (const entry of flat) {
+    if (entry.childIds.length > 0) continue;
+    yById.set(entry.id, leafSlot * (TREE_NODE_HEIGHT + TREE_ROW_GAP));
+    leafSlot += 1;
+  }
   for (let index = flat.length - 1; index >= 0; index -= 1) {
     const entry = flat[index];
-    if (entry.childIds.length === 0) {
-      yById.set(entry.id, leafSlot * (TREE_NODE_HEIGHT + TREE_ROW_GAP));
-      leafSlot += 1;
-      continue;
-    }
+    if (entry.childIds.length === 0) continue;
     const first = yById.get(entry.childIds[0]) ?? 0;
     const last = yById.get(entry.childIds[entry.childIds.length - 1]) ?? first;
     yById.set(entry.id, (first + last) / 2);
@@ -335,11 +336,9 @@ export function buildGraph(
   );
 
   const hasIncoming = new Set<string>();
-  const hasOutgoing = new Set<string>();
   const childIds = new Map<string, string[]>();
   for (const relation of visible) {
     hasIncoming.add(relation.to);
-    hasOutgoing.add(relation.from);
     const list = childIds.get(relation.from) ?? [];
     list.push(relation.to);
     childIds.set(relation.from, list);
@@ -348,7 +347,7 @@ export function buildGraph(
   const depth = new Map<string, number>();
   const queue: string[] = [];
   for (const item of items) {
-    if (hasIncoming.has(item.id) || !hasOutgoing.has(item.id)) continue;
+    if (hasIncoming.has(item.id)) continue;
     depth.set(item.id, 0);
     queue.push(item.id);
   }
@@ -370,6 +369,18 @@ export function buildGraph(
   for (const item of items) {
     if (depth.has(item.id)) continue;
     depth.set(item.id, maxDepth + 1);
+  }
+
+  const minDepth = items.reduce(
+    (acc, item) => Math.min(acc, depth.get(item.id) ?? 0),
+    Number.POSITIVE_INFINITY,
+  );
+  if (Number.isFinite(minDepth) && minDepth > 0) {
+    for (const item of items) {
+      const value = depth.get(item.id);
+      if (value === undefined) continue;
+      depth.set(item.id, value - minDepth);
+    }
   }
 
   const layers = new Map<number, DocumentItem[]>();

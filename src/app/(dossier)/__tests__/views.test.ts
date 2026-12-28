@@ -4,6 +4,8 @@ import {
   buildGraph,
   buildHierarchy,
   columnLabel,
+  GRAPH_NODE_WIDTH,
+  GRAPH_PADDING,
   layoutTree,
   resolveActiveViewId,
   resolveViews,
@@ -310,6 +312,27 @@ describe("layoutTree", () => {
     const layout = layoutTree(forest);
     expect(layout.edges).toEqual([{ from: "a", to: "b" }]);
   });
+
+  test("los hijos salen en el orden del documento y el primero queda arriba", () => {
+    const items = [item("root"), item("h1"), item("h2"), item("h3")];
+    const relations: RelationSpec[] = [
+      { from: "root", to: "h1" },
+      { from: "root", to: "h2" },
+      { from: "root", to: "h3" },
+    ];
+    const hierarchy = buildHierarchy(items, relations, { facets: [] });
+    expect(hierarchy[0]?.children.map((child) => child.id)).toEqual([
+      "h1",
+      "h2",
+      "h3",
+    ]);
+    const layout = layoutTree(hierarchy);
+    const y = (id: string) =>
+      layout.nodes.find((node) => node.id === id)?.y ?? 0;
+    expect(y("h1")).toBe(0);
+    expect(y("h1")).toBeLessThan(y("h2"));
+    expect(y("h2")).toBeLessThan(y("h3"));
+  });
 });
 
 describe("buildGraph", () => {
@@ -345,5 +368,32 @@ describe("buildGraph", () => {
     ];
     const layout = buildGraph(items, relations);
     expect(layout.edges[0]?.label).toBe("similar");
+  });
+
+  test("las fichas sin aristas visibles quedan como raíces en la primera columna", () => {
+    const relations: RelationSpec[] = [{ from: "a", to: "b" }];
+    const layout = buildGraph([item("a"), item("c")], relations);
+    expect(layout.edges).toEqual([]);
+    expect(layout.nodes.map((node) => node.depth)).toEqual([0, 0]);
+    expect(layout.nodes.map((node) => node.x)).toEqual([0, 0]);
+    expect(layout.width).toBe(GRAPH_NODE_WIDTH + GRAPH_PADDING);
+  });
+
+  test("un grafo sin relaciones no deja una columna muerta", () => {
+    const layout = buildGraph(items, []);
+    expect(layout.nodes.map((node) => node.depth)).toEqual([0, 0, 0]);
+    expect(layout.nodes.map((node) => node.x)).toEqual([0, 0, 0]);
+    expect(layout.width).toBe(GRAPH_NODE_WIDTH + GRAPH_PADDING);
+  });
+
+  test("las jerarquías y las huérfanas comparten la primera columna", () => {
+    const relations: RelationSpec[] = [{ from: "a", to: "b" }];
+    const layout = buildGraph(items, relations);
+    const depth = (id: string) =>
+      layout.nodes.find((node) => node.id === id)?.depth ?? -1;
+    expect(depth("a")).toBe(0);
+    expect(depth("b")).toBe(1);
+    expect(depth("c")).toBe(0);
+    expect(layout.nodes.every((node) => node.x >= 0)).toBe(true);
   });
 });

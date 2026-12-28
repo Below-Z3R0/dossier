@@ -137,7 +137,9 @@ en los componentes. `docs/schema.md` es el contrato y `data/` la única entrada 
 - **Modos:** `cards` (la ficha completa), `board` (columnas por faceta con contador y columna
   `Sin <faceta>`), `table` (`<table>` con `<caption>` y `<th scope="col">`), `outline` (lista
   anidada), `mindmap` (layout de árbol propio, SVG de conectores y lista equivalente) y `graph`
-  (capas por BFS, aristas etiquetadas y lista equivalente).
+  (capas por BFS, aristas etiquetadas y lista equivalente). El árbol reparte las filas en el
+  orden del documento (el primer hijo queda arriba) y el grafo deja como raíces de la primera
+  columna las fichas sin aristas visibles, sin columna muerta.
 - **Anexos:** cada `extensions[]` se muestra al pie del documento con título, epígrafe y link a
   `/e/<src>.html`; los de `kind: "embed"` van en un `<details>` con un `<iframe
   sandbox="allow-scripts allow-popups allow-forms">`. Una ficha con `items[].extension` muestra el
@@ -196,7 +198,7 @@ const report = await documentsService.checkData();
 | `ports/extension-repository.ts` | 9 | Puerto de acceso a los anexos HTML | `ExtensionRepository` (`readHtml`, `exists`), `ExtensionReadResult` | — |
 | `services/documents-service.ts` | 175 | Lee, valida, lista, chequea y consulta existencia con el puerto | `createDocumentsService` (`has`, `readDocument`, `listDocuments`, `checkData`), `DocumentsServiceOptions` | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
 | `services/document-filters.ts` | 50 | Filtra por facetas/búsqueda y deriva opciones | `filterItems`, `facetOptions` | `types`, `utilities/text` |
-| `services/view-models.ts` | 430 | Deriva los view-models de las vistas: vista por defecto, columnas del tablero, celdas de tabla, jerarquía, layout de árbol y layout de grafo | `resolveViews`, `resolveActiveViewId`, `viewLabel`, `boardColumns`, `tableCell`, `columnLabel`, `buildHierarchy`, `layoutTree`, `buildGraph`, `VIEW_MODE_LABELS`, constantes de celda | `types` |
+| `services/view-models.ts` | 441 | Deriva los view-models de las vistas: vista por defecto, columnas del tablero, celdas de tabla, jerarquía, layout de árbol y layout de grafo | `resolveViews`, `resolveActiveViewId`, `viewLabel`, `boardColumns`, `tableCell`, `columnLabel`, `buildHierarchy`, `layoutTree`, `buildGraph`, `VIEW_MODE_LABELS`, constantes de celda | `types` |
 | `services/extensions-service.ts` | 22 | Valida el `src` y delega la lectura del anexo | `createExtensionsService` (`read`, `exists`) | `ports/extension-repository` |
 | `composition.ts` | 16 | Arma los services con los adapters fs sobre `data/` y `extensions/` | `documentsService`, `extensionsService`, `createDocumentsService` | `infrastructure/fs/FileDocumentRepository`, `infrastructure/fs/FileExtensionRepository`, `services/documents-service`, `services/extensions-service` |
 | `components/Card.tsx` | 133 | Dibuja una ficha completa con badges, chips, campos, lista, avisos, links y el link del anexo | `Card` | `types`, `components/badge-tones`, `components/views/ExtensionLink` |
