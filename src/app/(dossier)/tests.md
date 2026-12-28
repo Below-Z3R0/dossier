@@ -343,6 +343,24 @@ vista y el `aria-pressed` acompaña; el tablero muestra las columnas «Desarroll
 la jerarquía; el mapa mental y el grafo dibujan el SVG con sus conectores y el «Lista
 equivalente»; sin errores de consola.
 
+### Ronda de fixes de revisión (V-M1, V-M2, V-M3, V-M4, V-B1, V-B3, V-B4, V-B5)
+
+`bun run build` (exit 0, `ƒ Proxy (Middleware)`, `ƒ /e/[file]`) + `PORT=3218 bun run start` sobre el
+worktree; `curl` sin pipes; documentos temporales `data/zz-fix-temp.json`, `data/zz-fix-mindmap.json`
+y `data/zz-fix-graph.json` borrados; servidor terminado con `kill $(lsof -ti:3218)`.
+
+| URL | Esperado | Real |
+|---|---|---|
+| `/d/zz-fix-temp` (tabla sin columna `title`) | 200 con el anexo | 200, `<th scope="col" …>Anexo</th>` y un link «Anexo: Mapa de ejemplo» |
+| `/e/demo-mapa.html` | 200 con CSP de aislamiento | 200, `content-security-policy: sandbox allow-scripts allow-popups allow-forms; frame-ancestors 'self'`, `x-content-type-options: nosniff`, `cache-control: no-store`, `referrer-policy: no-referrer` |
+| `/e/nope.html` | 404 | 404 |
+| `/d/zz-fix-mindmap` (root con tres hijos) | hijos en orden del documento | 200: `H1` en `top: 0px`, `H2` en `top: 112px`, `H3` en `top: 224px` (antes invertido) |
+| `/d/zz-fix-graph` (`A → B` y `C` huérfana) | huérfana en la primera columna | 200: `A` en `left: 0px`, `C` en `left: 0px`, `B` en `left: 276px`; SVG `width="480"` (antes `756` con la primera columna vacía) |
+| `/d/dossier-demo` | 200 | 200 |
+| `/d/no-existe` | 404 | 404 |
+| `/` | 200 | 200 |
+| `bun run check` | demo y temporal válidos | `OK dossier-demo.json …`, `OK zz-fix-temp.json …`, `2 válido(s), 0 con error` |
+
 ## Bugs y observaciones abiertas
 
 Sin rojos en la suite. Queda abierto H-M2 (MEDIO aceptado y documentado, sin cambio de código):
@@ -386,6 +404,14 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
 | H-B2..H-B6 | revisión de doc contra código (`README.md`, `src/app/(dossier)/README.md`, `src/components/README.md`) |
 | H-B7 | `useTheme` devuelve `null` antes de montar; verificado por typecheck/lint/build y runtime del selector |
 | H-M2 | documentado en README raíz y del dominio; sin test automatizado |
+| V-M1 | `views.test.ts` · las fichas sin aristas visibles quedan como raíces en la primera columna + `un grafo sin relaciones no deja una columna muerta`; runtime `/d/zz-fix-graph` |
+| V-M2 | `views.test.ts` · los hijos salen en el orden del documento y el primero queda arriba; runtime `/d/zz-fix-mindmap` |
+| V-M3 | `table-view.test.tsx` · el anexo se muestra sin columna `title`; runtime `/d/zz-fix-temp` |
+| V-M4 | `check.test.ts` · dos anexos faltantes dan una sola failure con dos issues; runtime `bun run check` |
+| V-B1 | seis Markdown con `tail -c 1` = `0a` (sin test) |
+| V-B3 | `extension-route.test.ts` · el anexo se sirve con `frame-ancestors 'self'`; runtime `/e/demo-mapa.html` |
+| V-B4 | `schema-v2.test.ts` · una relación a sí misma deja un solo issue en `relations[i].to` |
+| V-B5 | `schema-v2.test.ts` · views vacío se rechaza en views + `views.test.ts` · views ausente y lista vacía devuelven cards |
 
 ## Qué NO está cubierto
 
