@@ -3,6 +3,8 @@ import type {
   badgeSchema,
   calloutSchema,
   documentSchema,
+  extensionKindSchema,
+  extensionSchema,
   facetOptionSchema,
   facetSchema,
   fieldSchema,
@@ -10,8 +12,12 @@ import type {
   linkSchema,
   listSchema,
   metaSchema,
+  relationSchema,
   searchSchema,
+  tableColumnSchema,
   toneSchema,
+  viewModeSchema,
+  viewSchema,
 } from "./schemas";
 
 export type Tone = z.infer<typeof toneSchema>;
@@ -26,6 +32,13 @@ export type Callout = z.infer<typeof calloutSchema>;
 export type LinkItem = z.infer<typeof linkSchema>;
 export type DocumentItem = z.infer<typeof itemSchema>;
 export type DocumentData = z.infer<typeof documentSchema>;
+
+export type ViewMode = z.infer<typeof viewModeSchema>;
+export type ViewSpec = z.infer<typeof viewSchema>;
+export type TableColumn = z.infer<typeof tableColumnSchema>;
+export type RelationSpec = z.infer<typeof relationSchema>;
+export type Extension = z.infer<typeof extensionSchema>;
+export type ExtensionKind = z.infer<typeof extensionKindSchema>;
 
 export type DocumentIssue = {
   path: string;

@@ -28,7 +28,7 @@ describe("documentSchema", () => {
   });
 
   test("rechaza schema desconocido", () => {
-    const doc = { ...minimalDocument(), schema: "dossier.v2" };
+    const doc = { ...minimalDocument(), schema: "dossier.v3" };
     const result = documentSchema.safeParse(doc);
     expect(result.success).toBe(false);
   });
