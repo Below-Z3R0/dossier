@@ -15,9 +15,9 @@ en los componentes. `docs/schema.md` es el contrato y `data/` la única entrada 
 - No importa Next en `components/`: `Card`, `FilterBar`, `DossierBrowser`, `DossierDocument` y
   `DocumentError` reciben props tipadas desde `types.ts`; el `<a href="/">` es HTML plano.
 - No renderiza HTML ni Markdown del JSON: todo string sale como texto de React.
-- No tiene todavía vistas alternativas en la UI (`table`, `timeline`), export de HTML, persistencia
-  de filtros ni tema propio: el tema es de `src/app/layout.tsx` y `src/components/`. El contrato
-  `dossier.v2` ya declara `views`, pero el render de las vistas es de la fase siguiente.
+- No tiene vistas de cronología ni de matriz 2×2, export de HTML, persistencia de filtros ni
+  tema propio: el tema es de `src/app/layout.tsx` y `src/components/`. Las seis vistas declaradas
+  en `dossier.v2` (`cards`, `board`, `table`, `outline`, `mindmap`, `graph`) sí se renderizan.
 - No escribe archivos, no hace red ni usa base de datos o estado global.
 
 ## Features
@@ -125,6 +125,27 @@ en los componentes. `docs/schema.md` es el contrato y `data/` la única entrada 
 - **Errores:** ninguno; un documento sin fichas muestra «Este documento no tiene fichas.» y un
   filtro sin coincidencias muestra «Ninguna ficha coincide con los filtros.».
 
+### Vistas declaradas (`views[]`) y anexos (`extensions[]`)
+
+- **Entrada:** `views`, `relations` y `extensions` de un documento `dossier.v2` (ya validados) y
+  las fichas visibles según el filtro y la búsqueda activos.
+- **Salida:** `resolveViews` devuelve `[{ id: "cards", mode: "cards" }]` si el documento no declara
+  vistas y `resolveActiveViewId` elige la vista con `default: true`, si no la primera, si no
+  `cards`. `DossierBrowser` (cliente) mantiene la vista activa, dibuja el `ViewSwitcher` (un
+  `<button aria-pressed>` por vista, sólo si hay más de una) y renderiza la vista activa con los
+  items ya filtrados; cada modo es un componente puro de `components/views/`.
+- **Modos:** `cards` (la ficha completa), `board` (columnas por faceta con contador y columna
+  `Sin <faceta>`), `table` (`<table>` con `<caption>` y `<th scope="col">`), `outline` (lista
+  anidada), `mindmap` (layout de árbol propio, SVG de conectores y lista equivalente) y `graph`
+  (capas por BFS, aristas etiquetadas y lista equivalente).
+- **Anexos:** cada `extensions[]` se muestra al pie del documento con título, epígrafe y link a
+  `/e/<src>.html`; los de `kind: "embed"` van en un `<details>` con un `<iframe
+  sandbox="allow-scripts allow-popups allow-forms">`. Una ficha con `items[].extension` muestra el
+  link del anexo en las seis vistas.
+- **Errores:** ninguno; un documento sin `views` se muestra en cards como antes, un `groupBy` que
+  no exista deja la vista de tablero con un aviso, y las aristas cuyo extremo no está entre las
+  fichas visibles se descartan.
+
 ## Cómo lo consume otro módulo
 
 ```ts
@@ -170,17 +191,27 @@ const report = await documentsService.checkData();
 | Archivo | Líneas | Qué hace | Expone | Depende de |
 |---|---|---|---|---|
 | `schemas.ts` | 709 | Valida `dossier.v1` y `dossier.v2` con Zod y aplica las reglas cruzadas | esquemas (`documentSchema`, `metaSchema`, `facetSchema`, `searchSchema`, `itemSchema`, `viewSchema`, `viewModeSchema`, `relationSchema`, `extensionSchema`, `extensionKindSchema`, `tableColumnSchema`, …) y tipos (`ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`) | `zod` |
-| `types.ts` | 126 | Tipos inferidos del contrato y contratos de props de componentes y service | `DocumentData`, `DocumentItem`, `Facet`, `Tone`, `ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`, `ReadDocumentResult`, `ListedDocument`, `CheckReport`, `CardProps`, `FilterBarProps`, `DossierBrowserProps`, `DossierDocumentProps`, `DocumentErrorProps` | `zod`, `schemas` |
+| `types.ts` | 249 | Tipos inferidos del contrato, view-models de las vistas y contratos de props de componentes y service | `DocumentData`, `DocumentItem`, `Facet`, `Tone`, `ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`, `BoardColumn`, `TableCell`, `HierarchyNode`, `TreeLayout`, `GraphLayout`, `ReadDocumentResult`, `ListedDocument`, `CheckReport`, `CardProps`, `FilterBarProps`, `DossierBrowserProps`, `CardsViewProps`, `BoardViewProps`, `TableViewProps`, `HierarchyViewProps`, `GraphViewProps`, `ViewSwitcherProps`, `ExtensionLinkProps`, `DossierDocumentProps`, `DocumentErrorProps` | `zod`, `schemas` |
 | `ports/document-repository.ts` | 10 | Puerto de acceso a los documentos | `DocumentRepository` (`listSlugs`, `readRaw`, `exists`), `RawReadResult` | — |
 | `ports/extension-repository.ts` | 9 | Puerto de acceso a los anexos HTML | `ExtensionRepository` (`readHtml`, `exists`), `ExtensionReadResult` | — |
 | `services/documents-service.ts` | 175 | Lee, valida, lista, chequea y consulta existencia con el puerto | `createDocumentsService` (`has`, `readDocument`, `listDocuments`, `checkData`), `DocumentsServiceOptions` | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
 | `services/document-filters.ts` | 50 | Filtra por facetas/búsqueda y deriva opciones | `filterItems`, `facetOptions` | `types`, `utilities/text` |
+| `services/view-models.ts` | 430 | Deriva los view-models de las vistas: vista por defecto, columnas del tablero, celdas de tabla, jerarquía, layout de árbol y layout de grafo | `resolveViews`, `resolveActiveViewId`, `viewLabel`, `boardColumns`, `tableCell`, `columnLabel`, `buildHierarchy`, `layoutTree`, `buildGraph`, `VIEW_MODE_LABELS`, constantes de celda | `types` |
 | `services/extensions-service.ts` | 22 | Valida el `src` y delega la lectura del anexo | `createExtensionsService` (`read`, `exists`) | `ports/extension-repository` |
 | `composition.ts` | 16 | Arma los services con los adapters fs sobre `data/` y `extensions/` | `documentsService`, `extensionsService`, `createDocumentsService` | `infrastructure/fs/FileDocumentRepository`, `infrastructure/fs/FileExtensionRepository`, `services/documents-service`, `services/extensions-service` |
-| `components/Card.tsx` | 143 | Dibuja una ficha completa con badges, chips, campos, lista, avisos y links | `Card` | `types` |
+| `components/Card.tsx` | 133 | Dibuja una ficha completa con badges, chips, campos, lista, avisos, links y el link del anexo | `Card` | `types`, `components/badge-tones`, `components/views/ExtensionLink` |
 | `components/FilterBar.tsx` | 109 | Barra de filtros y búsqueda con controles nativos (`use client`) | `FilterBar` | `types` |
-| `components/DossierBrowser.tsx` | 58 | Islote con estado de filtros, `useMemo` y estados vacíos | `DossierBrowser` | `types`, `services/document-filters`, `components/Card`, `components/FilterBar` |
-| `components/DossierDocument.tsx` | 57 | Encabezado (con `backHref` opcional), browser y pie del documento | `DossierDocument` | `types`, `components/DossierBrowser` |
+| `components/badge-tones.ts` | 15 | Mapa de clases de los tonos de badge y aviso, compartido por `Card` y `TableView` | `badgeToneClass`, `calloutToneClass` | `types` |
+| `components/ViewSwitcher.tsx` | 35 | Conmutador de vistas: un `<button aria-pressed>` por vista (`use client`) | `ViewSwitcher` | `types`, `services/view-models` |
+| `components/views/CardsView.tsx` | 18 | Vista de fichas: una `Card` por ficha visible | `CardsView` | `types`, `components/Card` |
+| `components/views/BoardView.tsx` | 90 | Tablero por faceta: columnas con contador y tarjetas compactas | `BoardView` | `types`, `services/view-models`, `components/badge-tones`, `components/views/ExtensionLink` |
+| `components/views/TableView.tsx` | 117 | Tabla con `<caption>`, `<th scope="col">` y celdas por tipo | `TableView` | `types`, `services/view-models`, `components/badge-tones`, `components/views/ExtensionLink` |
+| `components/views/OutlineView.tsx` | 62 | Lista jerárquica anidada desde `buildHierarchy` | `OutlineView`, `OutlineNode` | `types`, `services/view-models`, `components/views/ExtensionLink` |
+| `components/views/MindMapView.tsx` | 97 | Mapa mental: layout de árbol, SVG de conectores y lista equivalente | `MindMapView` | `types`, `services/view-models`, `components/views/ExtensionLink`, `components/views/OutlineView` |
+| `components/views/GraphView.tsx` | 132 | Grafo por capas con aristas etiquetadas y lista equivalente | `GraphView` | `types`, `services/view-models`, `components/views/ExtensionLink` |
+| `components/views/ExtensionLink.tsx` | 14 | Link a un anexo HTML servido en `/e/<src>.html` | `ExtensionLink` | `types` |
+| `components/DossierBrowser.tsx` | 177 | Islote con estado de filtros y de vista activa, `useMemo` y estados vacíos | `DossierBrowser` | `types`, `services/document-filters`, `services/view-models`, `components/FilterBar`, `components/ViewSwitcher`, `components/views/*` |
+| `components/DossierDocument.tsx` | 112 | Encabezado (con `backHref` opcional), browser, anexos raíz y pie del documento | `DossierDocument` | `types`, `components/DossierBrowser` |
 | `components/DocumentError.tsx` | 44 | Panel de documento inválido con issues y link de vuelta | `DocumentError` | `types` |
 | `page.tsx` | 68 | Ruta `/`: lista los documentos de `data/` | `HomePage` (default) | `next/link`, `composition` |
 | `d/[slug]/page.tsx` | 34 | Ruta `/d/[slug]`: chequeo `has`, lee en cada request, 404 o documento/error | `DocumentPage` (default) | `next/navigation`, `composition`, `components/*` |
@@ -191,7 +222,7 @@ Fuera del dominio, el adapter `src/infrastructure/fs/FileDocumentRepository.ts` 
 `src/infrastructure/fs/FileExtensionRepository.ts` (73 líneas) implementan los dos puertos sobre
 `node:fs`.
 
-Los tests viven en `tests.md` (11 archivos) y este README se lista en `docs/README.md`.
+Los tests viven en `tests.md` (12 archivos) y este README se lista en `docs/README.md`.
 
 ## Decisiones
 
@@ -285,6 +316,38 @@ Los tests viven en `tests.md` (11 archivos) y este README se lista en `docs/READ
   HTML embebido en el documento (rompe la regla de que el JSON no lleva HTML).
 - **Costo:** una ruta extra, el puerto `extension-repository.ts` y su adapter; el sandbox sin
   `allow-same-origin` implica que los anexos con JS no guardan estado.
+
+### Layout propio de árbol y de grafo, sin librerías
+
+- **Por qué:** el proyecto no instala dependencias (ni React Flow, ni d3, ni dagre, ni cytoscape) y
+  el dato es declarativo: un árbol por profundidad y un grafo por capas necesitan un recorrido
+  BFS y unas coordenadas, no un motor de layout. `layoutTree` y `buildGraph` son funciones puras
+  y deterministas (misma entrada, mismas posiciones) con las constantes de celda exportadas.
+- **Alternativa descartada:** React Flow o `d3-hierarchy` (más control de interacción, pero
+  agrega dependencias y 200 kB al bundle por dos modos que el documento declara por completo).
+- **Costo:** el layout es propio: no hay pan/zoom, ni arrastre de nodos, ni curvas ortogonales; el
+  conector del árbol es una curva bézier entre los centros de los nodos y el del grafo une el
+  borde derecho del nodo origen con el borde izquierdo del destino.
+
+### Cada vista tiene una alternativa textual
+
+- **Por qué:** el mind map y el grafo codifican todo en posición, y WCAG 1.1.1 (nivel A) pide
+  alternativa textual para el contenido no textual. Por eso ambas vistas agregan un
+  `<details>` «Lista equivalente» con la misma información en forma de lista, y el `outline` es
+  la versión accesible de la jerarquía.
+- **Alternativa descartada:** un `aria-label` en el `<svg>` (oculta la información en vez de
+  darla) o un tooltip por nodo (no es accesible al teclado ni a los lectores de pantalla).
+- **Costo:** la información existe dos veces en esas dos vistas; el SVG queda `aria-hidden` y es
+  sólo la capa visual.
+
+### El estado de la vista vive en el islote, no en las vistas
+
+- **Por qué:** `DossierBrowser` es el único componente con estado: filtros, búsqueda y vista
+  activa. Cada vista es un componente puro que recibe `items`, `facets`, `relations`,
+  `extensionById` y `view`, de modo que se pueden testear y razonar por separado.
+- **Alternativa descartada:** que cada vista gestione su propia visibilidad con `useState` (seis
+  fuentes de verdad y seis formas de filtrar).
+- **Costo:** `DossierBrowser` serializa `views`, `relations` y `extensions` por el borde RSC.
 
 ### 404 real con `loading.tsx` vía `proxy.ts`
 

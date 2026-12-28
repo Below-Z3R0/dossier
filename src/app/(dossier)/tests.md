@@ -3,14 +3,15 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (11 archivos, 159 tests)
+bun test                                        # toda la suite (12 archivos, 191 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
 
 Los tests usan `bun:test`; los de documentos, check y extensiones crean directorios temporales con
 `mkdtemp` + `os.tmpdir()`, limpiados en `afterAll`/`finally`. Solo `documents.test.ts` lee
-`data/dossier-demo.json` del proyecto. El service se arma en cada test con
+`data/dossier-demo.json` del proyecto y `schema.test.ts` lee `examples/dossier-demo.json` (las dos
+copias están en `dossier.v2`). El service se arma en cada test con
 `createDocumentsService(new FileDocumentRepository(dir))`; ningún test toca el disco fuera del
 `dataDir` inyectado.
 
@@ -149,6 +150,45 @@ Los tests usan `bun:test`; los de documentos, check y extensiones crean director
 | `facetOptions` sin datos | Borde vacío | `[]` | `[]` |
 | `facetOptions` con opciones declaradas | Respeta declaradas | facet `segmented` con `D` | `D` aunque los items no la usen |
 
+### `views.test.ts`
+
+32 tests sobre los view-models puros de `services/view-models.ts`.
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| sin vistas devuelve la vista cards | `resolveViews` con `undefined` y con `[]` | sin vistas | `[{ id: "cards", mode: "cards" }]` |
+| con vistas las devuelve tal cual | No se copia ni se reordena la lista | dos vistas | la misma referencia |
+| sin vistas devuelve cards | `resolveActiveViewId` con lista vacía | `[]` | `"cards"` |
+| con default único gana el default | `default: true` | dos vistas | id de la que lo marca |
+| sin default gana la primera | Orden de la lista | dos vistas | id de la primera |
+| usa las opciones declaradas con su label | Orden y etiqueta del tablero | faceta con opciones | claves `D`/`T`, label «Desarrollo» |
+| una faceta sin opciones deriva los valores presentes | Derivación por primer valor visto | faceta `select` sin opciones | claves en orden de aparición, label = valor |
+| los items sin valor van a una columna final | Bucket `__sin-valor` | ficha sin la faceta | última columna, label «Sin Plan» |
+| un valor fuera de las opciones va al final con su valor | Valor desconocido | `plan: "Z"` | columna `Z` al final, label `Z` |
+| sin faceta no hay columnas | Faceta inexistente | `undefined` | `[]` |
+| columnas base con texto | `id`, `title`, `subtitle`, `summary` | ficha completa | `{ kind: "text", text }` |
+| columnas base con arreglos | `badges`, `chips`, `links` | ficha completa | `kind` `badges`/`chips`/`links` |
+| una columna base ausente queda vacía | Ficha mínima | sin opcionales | `{ kind: "empty" }` |
+| una faceta devuelve el label de la opción | `facet:<id>` | `plan: "D"` | «Desarrollo» |
+| una faceta sin valor o inexistente queda vacía | `facet:<id>` | sin faceta / faceta inexistente | `{ kind: "empty" }` |
+| un campo devuelve el texto o la lista unida | `field:<label>` | string y array | texto y «a, b» |
+| un campo ausente queda vacío | `field:<label>` | label inexistente | `{ kind: "empty" }` |
+| columnLabel traduce las columnas base y las facetas | Labels en español | las 7 base, `facet:plan`, `field:Publicado` | ID, Título, Subtítulo, Badges, Chips, Resumen, Enlaces, Plan, Publicado |
+| con groupBy agrupa por valor de faceta | Raíces de grupo | dos facetas | `group:plan:D`, `group:plan:T` con sus hijos |
+| con groupBy los items sin valor quedan como raíces hojas | Ficha sin faceta | una ficha | raíz con id de la ficha y sin hijos |
+| sin groupBy usa las relaciones y deja huérfanos como raíces | Árbol por relaciones | `a → b` | raíces `a` y `c`, `a` con hijo `b` |
+| descarta aristas cuyo extremo no está en los items | Filtrado de aristas | `a → fantasma` | raíz `a` sin hijos |
+| sin relaciones ni groupBy devuelve las raíces planas | Sin jerarquía | dos fichas | dos raíces sin hijos |
+| el id del grupo no colisiona con el id de una ficha | Prefijo `group:` | ficha `plan` | `group:plan:D` y `plan` |
+| todos los nodos tienen coordenadas finitas | Sin NaN ni Infinity | árbol de tres nodos | `Number.isFinite` en `x` e `y` |
+| es determinístico | Dos llamadas iguales | mismo árbol | objetos idénticos |
+| los hijos quedan a la derecha del padre | Columnas por profundidad | `a → b` | `child.x > parent.x`, `depth` 1 |
+| las aristas unen padre e hijo | Aristas del layout | `a → b` | `[{ from: "a", to: "b" }]` |
+| es determinístico | Dos llamadas iguales | mismo grafo | objetos idénticos |
+| descarta aristas con extremos invisibles | Aristas visibles | `a → b` y `a → fantasma` | una sola arista |
+| incluye los nodos aislados | Nodos sin aristas | tres fichas | tres nodos con `x`/`y` finitos |
+| conserva el label de la arista | `label` de la relación | `a → b` con label | `edges[0].label` |
+
 ### `documents.test.ts`
 
 | Test | Qué prueba | Entrada | Salida esperada |
@@ -251,6 +291,29 @@ Los tests usan `bun:test`; los de documentos, check y extensiones crean director
 | `/` con `data/enlace.json` symlink a `dossier-demo.json` | no lista `enlace` | `enlace` no aparece (fix H-M1) |
 | `/d/enlace` (symlink) | 404 | 404 (fix H-M1) |
 
+### Ronda de vistas (`dossier.v2`)
+
+`bun run build` (exit 0, `ƒ Proxy (Middleware)`, `ƒ /e/[file]`) + `PORT=3199 bun run start` sobre el
+worktree; `curl` sin pipes; servidor terminado con `kill $(lsof -ti:3199)`.
+
+| URL | Esperado | Real |
+|---|---|---|
+| `/d/dossier-demo` | 200 | 200 |
+| `/d/dossier-demo` (HTML) | botones del conmutador | «Fichas», «Tablero», «Tabla», «Esquema», «Mapa mental», «Grafo» |
+| `/d/dossier-demo` (HTML) | anexo raíz | `<h3>Mapa de ejemplo</h3>`, link «Abrir en pestaña nueva» y `<iframe src="/e/demo-mapa.html" sandbox="allow-scripts allow-popups allow-forms">` |
+| `/d/dossier-demo` (HTML) | anexo de una ficha | «Anexo: Mapa de ejemplo» en la ficha `E-05` |
+| `/e/demo-mapa.html` | 200 con CSP de aislamiento | 200, `content-security-policy: sandbox allow-scripts allow-popups allow-forms`, `x-content-type-options: nosniff` |
+| `/d/no-existe` | 404 | 404 |
+| `/` | 200 | 200 |
+| `bun run check` | demo válido | `OK dossier-demo.json — Dossier de ejemplo — ronda de candidatas (8 fichas)`, `1 válido(s), 0 con error` |
+
+Recorrido manual en navegador (Chromium, mismo build): los seis botones del conmutador cambian la
+vista y el `aria-pressed` acompaña; el tablero muestra las columnas «Desarrollo», «Soporte»,
+«Pasantías», «Plan B» y «Sin Plan»; la tabla muestra `<caption>Tabla</caption>` y las cabeceras
+«Título», «Subtítulo», «Plan», «Plataforma», «Encaje», «Publicado», «Enlaces»; el esquema lista
+la jerarquía; el mapa mental y el grafo dibujan el SVG con sus conectores y el «Lista
+equivalente»; sin errores de consola.
+
 ## Bugs y observaciones abiertas
 
 Sin rojos en la suite. Queda abierto H-M2 (MEDIO aceptado y documentado, sin cambio de código):
@@ -298,8 +361,9 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
 ## Qué NO está cubierto
 
 - Renderizado de componentes React (`components/Card.tsx`, `FilterBar.tsx`, `DossierBrowser.tsx`,
-  `DossierDocument.tsx`, `DocumentError.tsx`): no hay runner de DOM; se verifica con `bun run build`
-  y la prueba de runtime con `curl`.
+  `DossierDocument.tsx`, `DocumentError.tsx`, `ViewSwitcher.tsx` y `components/views/*`): no hay
+  runner de DOM; se verifica con `bun run build`, la prueba de runtime con `curl` y el recorrido
+  manual en navegador de la ronda de vistas.
 - La ruta `e/[file]/route.ts`: no hay test que la invoque con un `Request` real; se verifica con
   `bun run build` (aparece como `ƒ /e/[file]`) y el comportamiento del HTML servido queda para la
   prueba de runtime con `curl` de la fase siguiente.
