@@ -5,7 +5,8 @@ export const dynamic = "force-dynamic";
 const FILE_PATTERN = /^([a-z0-9-]+)\.html$/;
 
 const SECURITY_HEADERS = {
-  "Content-Security-Policy": "sandbox allow-scripts allow-popups allow-forms",
+  "Content-Security-Policy":
+    "sandbox allow-scripts allow-popups allow-forms; frame-ancestors 'self'",
   "X-Content-Type-Options": "nosniff",
   "Cache-Control": "no-store",
   "Referrer-Policy": "no-referrer",

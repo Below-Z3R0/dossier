@@ -97,7 +97,7 @@ en los componentes. `docs/schema.md` es el contrato y `data/` la única entrada 
   `{ ok: false, error: "read_error", detail }`. La ruta `e/[file]/route.ts` acepta sólo
   `/^[a-z0-9-]+\.html$/`, devuelve 404 si no matchea o no existe, 500 (con log `[extensions]`) si
   hay error de lectura y 200 con `Content-Type: text/html; charset=utf-8`,
-  `Content-Security-Policy: sandbox allow-scripts allow-popups allow-forms`,
+  `Content-Security-Policy: sandbox allow-scripts allow-popups allow-forms; frame-ancestors 'self'`,
   `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` y `Referrer-Policy: no-referrer`.
 - **Errores:** el adapter resuelve el path y verifica contención dentro de `extensions/`, sólo
   acepta archivos regulares (sin symlinks) y mapea `ENOENT`/`EISDIR`/`ENOTDIR` a `not_found`.
@@ -221,7 +221,7 @@ const report = await documentsService.checkData();
 | `page.tsx` | 68 | Ruta `/`: lista los documentos de `data/` | `HomePage` (default) | `next/link`, `composition` |
 | `d/[slug]/page.tsx` | 34 | Ruta `/d/[slug]`: chequeo `has`, lee en cada request, 404 o documento/error | `DocumentPage` (default) | `next/navigation`, `composition`, `components/*` |
 | `d/[slug]/loading.tsx` | 5 | Estado de carga de `/d/[slug]` con `DocumentSkeleton` | `Loading` (default) | `components/scheletons` |
-| `e/[file]/route.ts` | 44 | Ruta `/e/[file]`: sirve el HTML del anexo con cabeceras de aislamiento | `GET` | `composition` |
+| `e/[file]/route.ts` | 45 | Ruta `/e/[file]`: sirve el HTML del anexo con cabeceras de aislamiento | `GET` | `composition` |
 
 Fuera del dominio, el adapter `src/infrastructure/fs/FileDocumentRepository.ts` (79 líneas) y
 `src/infrastructure/fs/FileExtensionRepository.ts` (73 líneas) implementan los dos puertos sobre

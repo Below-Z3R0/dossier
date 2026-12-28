@@ -3,7 +3,7 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (13 archivos, 201 tests)
+bun test                                        # toda la suite (14 archivos, 204 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
@@ -205,6 +205,16 @@ copias están en `dossier.v2`). El service se arma en cada test con
 | sin fichas con anexo no hay columna Anexo | Columna condicional | ficha sin anexo | sin «Anexo» ni `<th>` de anexo |
 | la fila sin anexo deja la celda vacía | Celda del anexo | dos fichas | un link y un «—» |
 
+### `extension-route.test.ts`
+
+3 tests que invocan el `GET` de `e/[file]/route.ts` con un `Request` real.
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| el anexo se sirve con `frame-ancestors 'self'` | V-B3: cabeceras de aislamiento | `demo-mapa.html` | 200, CSP con `sandbox allow-scripts allow-popups allow-forms` y `frame-ancestors 'self'`, `nosniff`, `no-store`, `no-referrer` |
+| un archivo inexistente responde 404 | Ausencia del anexo | `no-existe.html` | 404 |
+| un nombre fuera del patrón responde 404 | Patrón `/^[a-z0-9-]+\.html$/` | `demo-mapa.txt` | 404 |
+
 ### `documents.test.ts`
 
 | Test | Qué prueba | Entrada | Salida esperada |
@@ -382,9 +392,9 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
   `TableView`): no hay runner de DOM; `TableView` sí se renderiza con `react-dom/server` en
   `table-view.test.tsx`. El resto se verifica con `bun run build`, la prueba de runtime con `curl`
   y el recorrido manual en navegador de la ronda de vistas.
-- La ruta `e/[file]/route.ts`: no hay test que la invoque con un `Request` real; se verifica con
-  `bun run build` (aparece como `ƒ /e/[file]`) y el comportamiento del HTML servido queda para la
-  prueba de runtime con `curl` de la fase siguiente.
+- La ruta `e/[file]/route.ts`: el `GET` se invoca con un `Request` real en
+  `extension-route.test.ts` (cabeceras y 404); el HTML servido por el server real queda para la
+  prueba de runtime con `curl`.
 - El in-degree de las vistas jerárquicas sólo se prueba con `mindmap` sin `groupBy`; la variante
   `outline` usa la misma rama de código.
 - Páginas del dominio (`(dossier)/page.tsx`, `d/[slug]/page.tsx`, 404) y el proxy de punta a punta:
