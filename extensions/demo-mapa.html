@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mapa de ejemplo — anexo de Dossier</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0b0f;
+        --panel: #15151c;
+        --line: rgba(255, 255, 255, 0.12);
+        --text: #f4f4f5;
+        --muted: #a1a1aa;
+        --accent: #8b5cf6;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 18px;
+      }
+      p.lead {
+        margin: 0 0 16px;
+        color: var(--muted);
+      }
+      label {
+        display: block;
+        margin-bottom: 12px;
+        color: var(--muted);
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+      select {
+        margin-top: 4px;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--panel);
+        color: var(--text);
+        font-size: 14px;
+      }
+      .mapa {
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        overflow-x: auto;
+        padding-bottom: 8px;
+      }
+      .columna {
+        flex: 0 0 220px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--panel);
+        padding: 12px;
+      }
+      .columna h2 {
+        margin: 0 0 8px;
+        font-size: 13px;
+        letter-spacing: 0.02em;
+      }
+      .columna h2 span {
+        color: var(--muted);
+        font-weight: 400;
+      }
+      .ficha {
+        margin-bottom: 8px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 8px;
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .ficha:last-child {
+        margin-bottom: 0;
+      }
+      .ficha strong {
+        display: block;
+        font-size: 13px;
+      }
+      .ficha em {
+        color: var(--muted);
+        font-size: 12px;
+        font-style: normal;
+      }
+      .vacio {
+        margin: 0;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      footer {
+        margin-top: 16px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Mapa de ejemplo</h1>
+    <p class="lead">
+      Anexo HTML autocontenido: ocho fichas ficticias agrupadas por plan, con filtro por
+      plataforma. Ninguna empresa ni plataforma existe.
+    </p>
+
+    <label>
+      Plataforma
+      <select id="plataforma">
+        <option value="todas">Todas</option>
+        <option value="Bolsa Andes">Bolsa Andes</option>
+        <option value="Remoto Sur">Remoto Sur</option>
+        <option value="Pampa Jobs">Pampa Jobs</option>
+      </select>
+    </label>
+
+    <div class="mapa" id="mapa"></div>
+
+    <footer id="resumen"></footer>
+
+    <script>
+      const FICHAS = [
+        {
+          id: "E-01",
+          titulo: "Desarrollador Web Full Stack (React / Node)",
+          plan: "Desarrollo",
+          plataforma: "Bolsa Andes",
+        },
+        {
+          id: "E-02",
+          titulo: "Ingeniero de Plataforma Junior",
+          plan: "Soporte",
+          plataforma: "Remoto Sur",
+        },
+        {
+          id: "E-03",
+          titulo: "Pasantía en Desarrollo Frontend",
+          plan: "Pasantías",
+          plataforma: "Pampa Jobs",
+        },
+        {
+          id: "E-04",
+          titulo: "Desarrollador Backend Go",
+          plan: "Desarrollo",
+          plataforma: "Bolsa Andes",
+        },
+        {
+          id: "E-05",
+          titulo: "Frontend Engineer — Design Systems",
+          plan: "Desarrollo",
+          plataforma: "Remoto Sur",
+        },
+        {
+          id: "E-06",
+          titulo: "Soporte Técnico N2 (turno rotativo)",
+          plan: "Soporte",
+          plataforma: "Pampa Jobs",
+        },
+        {
+          id: "E-07",
+          titulo: "Desarrollador de Integraciones (contrato por proyecto)",
+          plan: "Plan B",
+          plataforma: "Bolsa Andes",
+        },
+        {
+          id: "E-08",
+          titulo: "Freelance — Landings animadas con Motion",
+          plan: "Sin Plan",
+          plataforma: "Remoto Sur",
+        },
+      ];
+
+      const ORDEN = ["Desarrollo", "Soporte", "Pasantías", "Plan B", "Sin Plan"];
+
+      const mapa = document.getElementById("mapa");
+      const resumen = document.getElementById("resumen");
+      const selector = document.getElementById("plataforma");
+
+      function dibujar() {
+        const filtro = selector.value;
+        const visibles = FICHAS.filter(
+          (ficha) => filtro === "todas" || ficha.plataforma === filtro,
+        );
+        mapa.replaceChildren();
+
+        for (const plan of ORDEN) {
+          const grupo = visibles.filter((ficha) => ficha.plan === plan);
+          if (grupo.length === 0) continue;
+
+          const columna = document.createElement("section");
+          columna.className = "columna";
+
+          const titulo = document.createElement("h2");
+          titulo.textContent = plan;
+          const cuenta = document.createElement("span");
+          cuenta.textContent = ` · ${grupo.length}`;
+          titulo.appendChild(cuenta);
+          columna.appendChild(titulo);
+
+          for (const ficha of grupo) {
+            const item = document.createElement("article");
+            item.className = "ficha";
+            const nombre = document.createElement("strong");
+            nombre.textContent = ficha.titulo;
+            const meta = document.createElement("em");
+            meta.textContent = `${ficha.id} · ${ficha.plataforma}`;
+            item.appendChild(nombre);
+            item.appendChild(meta);
+            columna.appendChild(item);
+          }
+
+          mapa.appendChild(columna);
+        }
+
+        if (visibles.length === 0) {
+          const vacio = document.createElement("p");
+          vacio.className = "vacio";
+          vacio.textContent = "Sin fichas para ese filtro.";
+          mapa.appendChild(vacio);
+        }
+
+        resumen.textContent = `${visibles.length} de ${FICHAS.length} fichas visibles.`;
+      }
+
+      selector.addEventListener("change", dibujar);
+      dibujar();
+    </script>
+  </body>
+</html>

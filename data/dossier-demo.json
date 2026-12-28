@@ -1,9 +1,9 @@
 {
-  "schema": "dossier.v1",
+  "schema": "dossier.v2",
   "meta": {
     "title": "Dossier de ejemplo — ronda de candidatas",
     "subtitle": "8 fichas ficticias · 2 subrondas · una pendiente de revisión",
-    "description": "Documento de demostración del esquema dossier.v1: muestra todos los campos de una ficha (badges, chips, campos, lista, avisos y enlaces) y los tres tipos de filtro. Los nombres, plataformas y cifras son inventados.",
+    "description": "Documento de demostración del esquema dossier.v2: muestra todos los campos de una ficha (badges, chips, campos, lista, avisos y enlaces), los tres tipos de filtro y las seis vistas declaradas (fichas, tablero, tabla, esquema, mapa mental y grafo), con relaciones entre fichas y un anexo HTML embebido. Los nombres, plataformas y cifras son inventados.",
     "lang": "es",
     "generated_at": "2026-11-30",
     "source": "Datos ficticios",
@@ -50,6 +50,44 @@
     "enabled": true,
     "placeholder": "Buscar por puesto, empresa o requisito…"
   },
+  "views": [
+    { "id": "fichas", "mode": "cards", "default": true },
+    { "id": "tablero", "mode": "board", "config": { "groupBy": "plan" } },
+    {
+      "id": "tabla",
+      "mode": "table",
+      "config": {
+        "columns": [
+          "title",
+          "subtitle",
+          "facet:plan",
+          "facet:platform",
+          "facet:fit",
+          "field:Publicado",
+          "links"
+        ]
+      }
+    },
+    { "id": "esquema", "mode": "outline", "config": { "groupBy": "plan" } },
+    { "id": "mapa-mental", "mode": "mindmap", "config": { "groupBy": "fit" } },
+    { "id": "grafo", "mode": "graph", "config": { "labelEdges": true } }
+  ],
+  "relations": [
+    { "from": "E-05", "to": "E-01", "label": "similar" },
+    { "from": "E-01", "to": "E-07" },
+    { "from": "E-03", "to": "E-06", "label": "misma plataforma" },
+    { "from": "E-02", "to": "E-04" },
+    { "from": "E-08", "to": "E-03" }
+  ],
+  "extensions": [
+    {
+      "id": "demo-mapa",
+      "title": "Mapa de ejemplo",
+      "src": "demo-mapa",
+      "kind": "embed",
+      "caption": "Anexo HTML ficticio de demostración"
+    }
+  ],
   "items": [
     {
       "id": "E-01",
@@ -214,6 +252,7 @@
       "links": [
         { "href": "https://example.com/empleos/e-05", "label": "Ver ficha" }
       ],
+      "extension": "demo-mapa",
       "search": "design systems tailwind accesibilidad componentes"
     },
     {
