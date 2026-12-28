@@ -3,7 +3,7 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (14 archivos, 204 tests)
+bun test                                        # toda la suite (14 archivos, 206 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
@@ -88,9 +88,11 @@ copias están en `dossier.v2`). El service se arma en cada test con
 | dos vistas con default true | Un solo default | dos vistas `default: true` | issue en `views.1.default` |
 | id de vista duplicado | Unicidad de `views[].id` | dos vistas con id `v` | issue en `views.1.id` |
 | graph sin relaciones | Vista graph exige aristas | `mode: "graph"` sin `relations` | issue en `views.0.mode` |
+| views vacío | V-B5: el schema exige al menos una vista | `views: []` | issue en `views` |
 | relación a un id inexistente (from) | Referencia a ficha | `from: "fantasma"` | issue en `relations.0.from` |
 | relación a un id inexistente (to) | Referencia a ficha | `to: "fantasma"` | issue en `relations.0.to` |
 | relación a sí misma | `from !== to` | `from: "a", to: "a"` | issue en `relations.0.to` |
+| una relación a sí misma deja un solo issue en `relations[i].to` | V-B4: el self-loop no se reporta también como ciclo | `from: "a", to: "a"` | un issue en `relations.0.to` |
 | par de relaciones duplicado | Sin pares repetidos | dos aristas `a → b` | issue en `relations.1.to` |
 | ciclo de relaciones | Sin ciclos (DFS) | `a → b`, `b → a` | issue en `relations.1.to` |
 | in-degree mayor a uno con vista mindmap | Vista jerárquica sin `groupBy` | dos aristas hacia `b` | issue en `relations.1.to` |
@@ -156,7 +158,7 @@ copias están en `dossier.v2`). El service se arma en cada test con
 
 | Test | Qué prueba | Entrada | Salida esperada |
 |---|---|---|---|
-| sin vistas devuelve la vista cards | `resolveViews` con `undefined` y con `[]` | sin vistas | `[{ id: "cards", mode: "cards" }]` |
+| views ausente y lista vacía devuelven cards como defensa del prop opcional | V-B5: `resolveViews` con `undefined` y con `[]` | sin vistas | `[{ id: "cards", mode: "cards" }]` |
 | con vistas las devuelve tal cual | No se copia ni se reordena la lista | dos vistas | la misma referencia |
 | sin vistas devuelve cards | `resolveActiveViewId` con lista vacía | `[]` | `"cards"` |
 | con default único gana el default | `default: true` | dos vistas | id de la que lo marca |

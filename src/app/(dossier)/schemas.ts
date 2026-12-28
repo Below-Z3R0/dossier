@@ -421,6 +421,7 @@ type V2Document = CommonDocument & {
 function findCycle(relations: RelationData[]): number {
   const adjacency = new Map<string, number[]>();
   relations.forEach((relation, index) => {
+    if (relation.from === relation.to) return;
     const targets = adjacency.get(relation.from) ?? [];
     targets.push(index);
     adjacency.set(relation.from, targets);

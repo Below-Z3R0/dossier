@@ -37,7 +37,7 @@ const planFacet = facet("plan", "Plan", [
 ]);
 
 describe("resolveViews", () => {
-  test("sin vistas devuelve la vista cards", () => {
+  test("views ausente y lista vacía devuelven cards como defensa del prop opcional", () => {
     expect(resolveViews()).toEqual([{ id: "cards", mode: "cards" }]);
     expect(resolveViews([])).toEqual([{ id: "cards", mode: "cards" }]);
   });

@@ -254,6 +254,11 @@ describe("schema.v2 · views inválidas", () => {
     const doc = baseV2({ views: [{ id: "v", mode: "graph" }] });
     expect(issuePaths(doc)).toContain("views.0.mode");
   });
+
+  test("views vacío se rechaza en views", () => {
+    const doc = baseV2({ views: [] });
+    expect(issuePaths(doc)).toContain("views");
+  });
 });
 
 describe("schema.v2 · relations inválidas", () => {
@@ -270,6 +275,18 @@ describe("schema.v2 · relations inválidas", () => {
   test("relación a sí misma se rechaza en relations[i].to", () => {
     const doc = baseV2({ relations: [{ from: "a", to: "a" }] });
     expect(issuePaths(doc)).toContain("relations.0.to");
+  });
+
+  test("una relación a sí misma deja un solo issue en relations[i].to", () => {
+    const doc = baseV2({ relations: [{ from: "a", to: "a" }] });
+    const result = documentSchema.safeParse(doc);
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    const issues = result.error.issues.filter(
+      (issue) => issue.path.join(".") === "relations.0.to",
+    );
+    expect(issues).toHaveLength(1);
+    expect(issues[0]?.message).toContain("misma ficha");
   });
 
   test("par de relaciones duplicado se rechaza en relations[i].to", () => {

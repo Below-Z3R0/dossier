@@ -132,7 +132,8 @@ en los componentes. `docs/schema.md` es el contrato y `data/` la única entrada 
 - **Entrada:** `views`, `relations` y `extensions` de un documento `dossier.v2` (ya validados) y
   las fichas visibles según el filtro y la búsqueda activos.
 - **Salida:** `resolveViews` devuelve `[{ id: "cards", mode: "cards" }]` si el documento no declara
-  vistas y `resolveActiveViewId` elige la vista con `default: true`, si no la primera, si no
+  vistas (el schema rechaza `views: []`, así que la lista vacía sólo llega como defensa del prop
+  opcional) y `resolveActiveViewId` elige la vista con `default: true`, si no la primera, si no
   `cards`. `DossierBrowser` (cliente) mantiene la vista activa, dibuja el `ViewSwitcher` (un
   `<button aria-pressed>` por vista, sólo si hay más de una) y renderiza la vista activa con los
   items ya filtrados; cada modo es un componente puro de `components/views/`.
@@ -195,7 +196,7 @@ const report = await documentsService.checkData();
 
 | Archivo | Líneas | Qué hace | Expone | Depende de |
 |---|---|---|---|---|
-| `schemas.ts` | 709 | Valida `dossier.v1` y `dossier.v2` con Zod y aplica las reglas cruzadas | esquemas (`documentSchema`, `metaSchema`, `facetSchema`, `searchSchema`, `itemSchema`, `viewSchema`, `viewModeSchema`, `relationSchema`, `extensionSchema`, `extensionKindSchema`, `tableColumnSchema`, …) y tipos (`ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`) | `zod` |
+| `schemas.ts` | 710 | Valida `dossier.v1` y `dossier.v2` con Zod y aplica las reglas cruzadas | esquemas (`documentSchema`, `metaSchema`, `facetSchema`, `searchSchema`, `itemSchema`, `viewSchema`, `viewModeSchema`, `relationSchema`, `extensionSchema`, `extensionKindSchema`, `tableColumnSchema`, …) y tipos (`ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`) | `zod` |
 | `types.ts` | 249 | Tipos inferidos del contrato, view-models de las vistas y contratos de props de componentes y service | `DocumentData`, `DocumentItem`, `Facet`, `Tone`, `ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`, `BoardColumn`, `TableCell`, `HierarchyNode`, `TreeLayout`, `GraphLayout`, `ReadDocumentResult`, `ListedDocument`, `CheckReport`, `CardProps`, `FilterBarProps`, `DossierBrowserProps`, `CardsViewProps`, `BoardViewProps`, `TableViewProps`, `HierarchyViewProps`, `GraphViewProps`, `ViewSwitcherProps`, `ExtensionLinkProps`, `DossierDocumentProps`, `DocumentErrorProps` | `zod`, `schemas` |
 | `ports/document-repository.ts` | 10 | Puerto de acceso a los documentos | `DocumentRepository` (`listSlugs`, `readRaw`, `exists`), `RawReadResult` | — |
 | `ports/extension-repository.ts` | 9 | Puerto de acceso a los anexos HTML | `ExtensionRepository` (`readHtml`, `exists`), `ExtensionReadResult` | — |
