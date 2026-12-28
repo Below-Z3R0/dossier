@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
-import { domAnimation, LazyMotion } from "@/components/animations/Animations";
-import { ThemeSwitcher } from "@/components/components";
+import {
+  domAnimation,
+  LazyMotion,
+  ThemeSwitcher,
+} from "@/components/client-components";
 import { ThemeProvider } from "@/components/hooks/themeProvider";
 import "./globals.css";
 
