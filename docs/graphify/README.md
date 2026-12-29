@@ -9,7 +9,7 @@ tags: [graphify, grafo, dependencias]
 
 Esta carpeta aloja el output de Graphify, el grafo de dependencias del código. El output se genera
 localmente y **sólo se commitea `docs/graphify/graphify-out/graph.html`**: el resto del directorio
-está ignorado por `.gitignore`.
+está ignorado por `.gitignore`. Visualización actual: [`graphify-out/graph.html`](graphify-out/graph.html).
 
 ## Qué se commitea
 
@@ -32,17 +32,19 @@ dos se regeneran con cada corrida y no se versionan.
 ## Cómo se genera
 
 ```bash
-# 1. Instalar graphify en un venv del proyecto
-python3 -m venv .venv
-source .venv/bin/activate
-pip install "graphifyy[openai]"
+# 1. Instalar graphify en un venv (de scratch, no dentro del repo)
+/usr/bin/python3 -m venv <scratch>/graphify-venv
+<scratch>/graphify-venv/bin/pip install "graphifyy[sql]"
 
-# 2. Extraer el grafo
-graphify extract src/ --out docs/graphify/
+# 2. Extraer el grafo. Para solo código (sin API key ni LLM):
+<scratch>/graphify-venv/bin/graphify extract src/ --code-only --no-cluster --out docs/graphify/ --max-workers 4
 
-# 3. Clusterizar: genera GRAPH_REPORT.md, nombra comunidades y produce graph.html
-graphify cluster-only docs/graphify/
+# 3. Clusterizar y generar GRAPH_REPORT.md + graph.html (sin nombrar comunidades con LLM):
+<scratch>/graphify-venv/bin/graphify cluster-only docs/graphify/ --no-label
 ```
+
+Sin `--code-only`, `extract` usa un backend LLM (claude/openai/deepseek/gemini) para describir docs;
+requiere la key del backend en el entorno y consume tokens.
 
 Eso genera `docs/graphify/graphify-out/` con:
 
