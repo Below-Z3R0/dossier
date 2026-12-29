@@ -26,7 +26,7 @@ extensions/
 
 - Agregar un dossier es copiar un `.json` a `data/`; `/` los lista a todos sin orden manual.
 - Los datos reales no se versionan en el repo público: el ejemplo es ficticio y lleva
-  `meta.demo: true`. Cada perfil guarda sus documentos en su propia copia de la app.
+  `meta.demo: true`. Cada instalación guarda sus documentos en su propio `data/`.
 - Si falta `facets` o `search`, el documento es válido y simplemente no muestra barra de filtros ni
   búsqueda. `meta` e `items` son obligatorios (`items` puede ser `[]`).
 - `extensions/` es opcional: sólo lo necesitan los documentos `dossier.v2` que declaran anexos.

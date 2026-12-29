@@ -17,7 +17,7 @@ explica cómo se implementan.
 Una vista es una forma de mostrar las mismas fichas. No duplica datos ni agrega campos: cambia la
 presentación. El patrón es el de Airtable, Notion y Linear —pocas vistas curadas, todas sobre los
 mismos datos—, y sale de la investigación del proyecto
-(`docs/research/visualizacion-datos.md` §2, §8 y §10, en la capa agente).
+(`docs/research/visualizacion-datos.md` §2, §8 y §10).
 
 La configuración es **referencial**, no embebida: una vista nombra la faceta que agrupa o los campos
 que muestra, no copia sus valores. Por eso cambiar un dato no rompe una vista.

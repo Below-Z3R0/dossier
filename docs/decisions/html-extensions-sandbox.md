@@ -20,9 +20,8 @@ mirarlo en la máquina del autor, pero no como parte del proyecto:
 - El HTML quedaba servido como si fuera de la app: sin aislamiento, cualquier script que tuviera
   podía tocar cookies y storage del origen.
 
-La investigación del proyecto sobre adjuntar HTML (en la capa agente:
-`docs/research/visualizacion-datos.md`, §7 las formas de servirlo, §9 el modelo de amenaza y la
-superficie de ataque, §10.3 el bloque `extensions`) recomienda: servir el anexo
+La investigación del proyecto sobre adjuntar HTML (`docs/research/visualizacion-datos.md`: §7 las formas de servirlo, §9 el modelo de
+amenaza y la superficie de ataque, §10.3 el bloque `extensions`) recomienda: servir el anexo
 en su propia URL, con `Content-Security-Policy: sandbox` (sin `allow-same-origin`), `nosniff`,
 `frame-ancestors` acotado al propio dominio, path traversal resuelto en el servidor con allowlist
 y no con input libre, y siempre un link «abrir en pestaña nueva» como salida.

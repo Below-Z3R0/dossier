@@ -353,7 +353,7 @@ Los tests viven en `tests.md` (19 archivos) y este README se lista en `docs/READ
 
 ### Los anexos HTML se sirven por route handler y no desde `public/`
 
-- **Por qué:** el HTML lo escribe el agente en la capa agente y cambia seguido; el route handler lo
+- **Por qué:** el HTML lo escribe el autor del documento y cambia seguido; el route handler lo
   lee de `extensions/` con validación de contención del path y lo sirve con `CSP: sandbox`, así que
   no puede tocar la app. La URL pública es la misma (`/e/<src>.html`) para las dos vías.
 - **Alternativa descartada:** copiar los anexos a `public/` (build por cada cambio) o servir el

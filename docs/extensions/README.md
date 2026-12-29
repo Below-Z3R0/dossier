@@ -117,7 +117,7 @@ El anexo es contenido del documento, no de la app: no se inyecta en el DOM de la
 Si el documento declara un anexo cuyo archivo no está en `extensions/`, `bun run check` lo reporta:
 
 ```text
-ERROR dossier-demo.json — missing_extension: No existe extensions/demo-mapa.html
+ERROR dossier-demo.json — missing_extension: Falta extensions/demo-mapa.html
   - extensions.demo-mapa.src: Falta extensions/demo-mapa.html
 ```
 

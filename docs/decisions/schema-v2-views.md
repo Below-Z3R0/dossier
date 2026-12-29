@@ -14,9 +14,8 @@ documento ya traían facetas (que son enumeraciones y se bancan un tablero) y ca
 se bancan una tabla), pero el autor no podía pedir otra lente: el renderer era fijo y las fichas
 eran la única salida.
 
-La investigación del proyecto sobre visualización de datos (en la capa agente:
-`docs/research/visualizacion-datos.md`, §2 el catálogo de técnicas, §8 los patrones de
-especificación declarativa, §10 la recomendación) llegó a un consenso: pocas vistas curadas, cada
+La investigación del proyecto sobre visualización de datos (`docs/research/visualizacion-datos.md`: §2 el catálogo de técnicas,
+§8 los patrones de especificación declarativa, §10 la recomendación) llegó a un consenso: pocas vistas curadas, cada
 una respondiendo una pregunta distinta, todas sobre los mismos datos; configuración declarada por
 campo y validada contra el documento; y el renderer fijo (componentes puros que reciben el
 documento ya validado).

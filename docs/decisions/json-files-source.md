@@ -14,8 +14,8 @@ repo público debe quedar desplegable con `next build` sin depender de una base 
 
 ## Decisión
 
-- Cada dossier es un archivo `data/<slug>.json` validado contra `dossier.v1`; puede haber N
-  dossiers y `/` lista todos (ordenados por slug).
+- Cada dossier es un archivo `data/<slug>.json` validado contra `dossier.v1` o `dossier.v2`; puede
+  haber N dossiers y `/` lista todos (ordenados por slug).
 - `/d/[slug]` lee el archivo con `fs` en cada request mediante `export const dynamic =
   "force-dynamic"` y `export const revalidate = 0`. No se active `cacheComponents`.
 - El acceso a disco queda detrás del puerto `DocumentRepository`; el adapter
@@ -39,4 +39,4 @@ repo público debe quedar desplegable con `next build` sin depender de una base 
 - Editar un JSON y recargar alcanza en `dev` y en el build de producción.
 - El build emite un warning informativo de Turbopack por `readdir` dinámico en el adapter; es
   esperado (el directorio `data/` es la entrada de datos).
-- Los datos reales no van al repo público: la copia de cada perfil los guarda en su `data/`.
+- Los datos reales no van al repo público: cada instalación los guarda en su propio `data/`.
