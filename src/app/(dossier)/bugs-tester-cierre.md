@@ -25,8 +25,10 @@ Conteo: **CRÍTICO 0 · ALTO 1 · MEDIO 0 · BAJO 1**.
   él no tocó. El lector ve un dossier vacío y no tiene forma de saber que el filtro viene del
   propio documento. Sólo lo destapa volviendo a «Todos» a mano.
   Con `kind: "select"` y `options: []` (opciones derivadas de los ítems) el fallo es peor: el
-  `default` no aparece ni como opción del desplegable, así que el `<select>` queda sin valor
-  coherente y el documento tampoco se puede recuperar desde la propia barra de filtros.
+  `default` no aparece ni como opción del desplegable, así que el `<select>` se renderiza con
+  `value="alto"` sin ninguna `<option selected>` que lo cubra (el navegador muestra «Todos»
+  mientras el estado interno filtra por «alto»), y el documento tampoco se puede recuperar desde
+  la propia barra de filtros: no hay forma de volver al valor que sí corresponde a un ítem.
 - **Cómo se reproduce:**
   1. Documento con una faceta `segmented` de opciones `D`, `T`, `Z` y `default: "Z"`, e ítems
      que sólo llevan `plan: "D"` y `plan: "T"`.
