@@ -35,6 +35,20 @@ export function filterItems(
   });
 }
 
+export function initialFacetSelection(
+  facets: Facet[],
+  items: DocumentItem[],
+): Record<string, string> {
+  const entries = facets.map((facet): [string, string] => {
+    if (facet.default === "all") return [facet.id, "all"];
+    const carried = items.some(
+      (item) => facetValue(item, facet.id) === facet.default,
+    );
+    return [facet.id, carried ? facet.default : "all"];
+  });
+  return Object.fromEntries(entries);
+}
+
 export function facetOptions(
   facet: Facet,
   items: DocumentItem[],

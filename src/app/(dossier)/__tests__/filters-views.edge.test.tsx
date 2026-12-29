@@ -130,6 +130,12 @@ describe("filters-views · estado vacío en SSR", () => {
   });
 
   test("con filtros que no dejan fichas el navegador muestra el mensaje de filtros", () => {
+    const conflicting: DocumentItem[] = [
+      { id: "a", title: "A", facets: { plan: "D", etapa: "P" } },
+      { id: "b", title: "B", facets: { plan: "D", etapa: "P" } },
+      { id: "c", title: "C", facets: { plan: "T", etapa: "T" } },
+      { id: "d", title: "D", facets: { plan: "T", etapa: "T" } },
+    ];
     const html = renderToStaticMarkup(
       <DossierBrowser
         facets={[
@@ -137,11 +143,24 @@ describe("filters-views · estado vacío en SSR", () => {
             id: "plan",
             label: "Plan",
             kind: "segmented",
-            options: [{ value: "Z", label: "Zeta" }],
-            default: "Z",
+            options: [
+              { value: "D", label: "Desarrollo" },
+              { value: "T", label: "Soporte" },
+            ],
+            default: "D",
+          },
+          {
+            id: "etapa",
+            label: "Etapa",
+            kind: "segmented",
+            options: [
+              { value: "P", label: "Pronto" },
+              { value: "T", label: "Tarde" },
+            ],
+            default: "T",
           },
         ]}
-        items={items}
+        items={conflicting}
       />,
     );
     expect(html).toContain("Ninguna ficha coincide con los filtros.");

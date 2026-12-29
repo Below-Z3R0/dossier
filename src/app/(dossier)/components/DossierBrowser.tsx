@@ -1,7 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { facetOptions, filterItems } from "../services/document-filters";
+import {
+  facetOptions,
+  filterItems,
+  initialFacetSelection,
+} from "../services/document-filters";
 import {
   resolveActiveViewId,
   resolveViews,
@@ -40,7 +44,7 @@ export function DossierBrowser({
   extensions,
 }: DossierBrowserProps) {
   const [selected, setSelected] = useState<Record<string, string>>(() =>
-    Object.fromEntries(facets.map((facet) => [facet.id, facet.default])),
+    initialFacetSelection(facets, items),
   );
   const [query, setQuery] = useState("");
   const resolvedViews = useMemo(() => resolveViews(views), [views]);
