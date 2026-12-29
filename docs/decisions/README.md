@@ -54,4 +54,6 @@ tags: [decision, ...]
 | [`no-supabase-auth.md`](no-supabase-auth.md) | Sin Supabase, auth, admin, i18n ni servicios externos |
 | [`native-controls-no-shadcn.md`](native-controls-no-shadcn.md) | Controles nativos y tokens propios; shadcn no se instala |
 | [`streaming-404-proxy.md`](streaming-404-proxy.md) | 404 real con `loading.tsx` mediante `src/proxy.ts` y la ruta reservada |
-| [`module-architecture.md`](module-architecture.md) | Dominio en `app/(dossier)`, puerto/adapter fs, barrel y tipos en `components/` |
+| [`module-architecture.md`](module-architecture.md) | Dominio en `app/(dossier)`, puerto/adapter fs, barrels y tipos en `components/` |
+| [`schema-v2-views.md`](schema-v2-views.md) | `dossier.v2` como versión aditiva: seis vistas declarativas, relaciones y layout propio sin dependencias |
+| [`html-extensions-sandbox.md`](html-extensions-sandbox.md) | Anexos HTML en `extensions/`, servidos en `/e/<src>.html` con `CSP: sandbox` y `frame-ancestors 'self'` |
