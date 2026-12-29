@@ -7,8 +7,27 @@ tags: [graphify, grafo, dependencias]
 
 # Graphify
 
-Esta carpeta aloja el output de Graphify, el grafo de dependencias del código. Está vacía a
-propósito: el output se genera localmente y no se trackea en git (`.gitignore`).
+Esta carpeta aloja el output de Graphify, el grafo de dependencias del código. El output se genera
+localmente y **sólo se commitea `docs/graphify/graphify-out/graph.html`**: el resto del directorio
+está ignorado por `.gitignore`.
+
+## Qué se commitea
+
+`.gitignore` lo define así:
+
+```gitignore
+docs/graphify/graphify-out/*
+!docs/graphify/graphify-out/graph.html
+```
+
+| Archivo | Estado |
+|---|---|
+| `docs/graphify/graphify-out/graph.html` | **Se commitea**: es la visualización interactiva del grafo |
+| `docs/graphify/graphify-out/graph.json` | Ignorado: es un artefacto de trabajo grande |
+| `docs/graphify/graphify-out/GRAPH_REPORT.md` | Ignorado: se regenera con el grafo |
+
+El `graph.html` es el entregable: es lo que se abre para leer el grafo sin instalar nada. Los otros
+dos se regeneran con cada corrida y no se versionan.
 
 ## Cómo se genera
 
@@ -33,6 +52,14 @@ Eso genera `docs/graphify/graphify-out/` con:
 | `GRAPH_REPORT.md` | Overview legible del proyecto (una lectura corta) |
 | `graph.html` | Visualización interactiva del grafo |
 
+Si `graph.html` todavía no está commiteado, hay que correr el flujo de arriba y commitear sólo ese
+archivo:
+
+```bash
+git add docs/graphify/graphify-out/graph.html
+git commit -m "docs(graphify): actualiza el grafo de dependencias"
+```
+
 ## Consultas útiles
 
 ```bash
@@ -52,7 +79,8 @@ xdg-open docs/graphify/graphify-out/graph.html
 
 ## Reglas
 
-- El output **no** se commitea (`docs/graphify/graphify-out/` está en `.gitignore`).
-- Regenerar solo cuando hay cambios estructurales grandes (5+ archivos, schema nuevo, rutas
-  nuevas).
+- Se commitea **sólo** `docs/graphify/graphify-out/graph.html`; el resto del output queda
+  ignorado.
+- Regenerar cuando hay cambios estructurales grandes (5+ archivos, schema nuevo, rutas nuevas) y
+  commitear el `graph.html` nuevo en el mismo commit del cambio.
 - Para búsquedas puntuales en el código conviene `search_files`, no Graphify.

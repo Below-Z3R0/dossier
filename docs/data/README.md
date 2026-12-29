@@ -8,7 +8,9 @@ tags: [data, json, schema, zod, fs]
 # Datos
 
 Cómo entran los datos a Dossier. Hay un solo modo: archivos JSON locales en `data/` (no hay base de
-datos ni red). El contrato está en [`../schema.md`](../schema.md).
+datos ni red). El contrato está en [`../schema.md`](../schema.md); las vistas, en
+[`../views/README.md`](../views/README.md); los anexos HTML, en
+[`../extensions/README.md`](../extensions/README.md).
 
 ## Fuente
 
@@ -19,7 +21,7 @@ data/
 examples/
   dossier-demo.json     -> ejemplo de referencia (copia exacta de data/dossier-demo.json)
 extensions/
-  grafico-ronda.html    -> anexos HTML que referencian los documentos v2
+  demo-mapa.html        -> anexos HTML que referencian los documentos v2
 ```
 
 - Agregar un dossier es copiar un `.json` a `data/`; `/` los lista a todos sin orden manual.
@@ -28,6 +30,16 @@ extensions/
 - Si falta `facets` o `search`, el documento es válido y simplemente no muestra barra de filtros ni
   búsqueda. `meta` e `items` son obligatorios (`items` puede ser `[]`).
 - `extensions/` es opcional: sólo lo necesitan los documentos `dossier.v2` que declaran anexos.
+
+## El demo
+
+`data/dossier-demo.json` y `examples/dossier-demo.json` son copias exactas y son un documento
+`dossier.v2` completo: `meta` (con `demo: true`), tres facetas (`plan`, `platform`, `fit`),
+búsqueda, **seis vistas** (fichas, tablero por `plan`, tabla de siete columnas, esquema por `plan`,
+mapa mental por `fit` y grafo con aristas etiquetadas), **cinco relaciones** entre las ocho fichas
+`E-01`…`E-08`, **un anexo** (`demo-mapa`, `kind: "embed"`) y el pie.
+
+El anexo vive en `extensions/demo-mapa.html` y es ficticio: el repo es público.
 
 ## Flujo archivo → pantalla
 
@@ -75,7 +87,21 @@ Reglas de `dossier.v2`: `views` con los seis modos (`cards`, `board`, `table`, `
 `graph`), `relations` entre ids de ficha sin ciclos y sin pares repetidos, `extensions` con `src`
 único y `items[].extension` apuntando a un `id` declarado. Un documento `dossier.v1` con cualquiera
 de esos campos se rechaza en el campo exacto. El detalle completo está en
-[`../schema.md`](../schema.md).
+[`../schema.md`](../schema.md), y el recorrido de las vistas y de los anexos, en
+[`../views/README.md`](../views/README.md) y [`../extensions/README.md`](../extensions/README.md).
+
+## v1 y v2 conviven
+
+El validador acepta los dos contratos y cada documento dice cuál es:
+
+- **`dossier.v1`** — encabezado, facetas, búsqueda y fichas. Se muestra en fichas y no admite
+  `views`, `relations`, `extensions` ni `items[].extension`: si aparece cualquiera de esos campos,
+  el documento se rechaza en ese campo exacto con un mensaje que pide `dossier.v2`.
+- **`dossier.v2`** — todo lo de v1 con el mismo significado, más las vistas declaradas, las
+  relaciones y los anexos. Un documento v2 sin `views` se muestra en fichas, igual que un v1.
+
+Ningún campo de v1 cambió de significado al pasar a v2: el mismo JSON v1 que validaba antes sigue
+validando y se sigue viendo igual.
 
 ## `bun run check`
 
@@ -93,7 +119,8 @@ bun run check
 - Un nombre de archivo inválido (mayúsculas, `_`, espacios) aparece como `invalid_slug` en vez de
   desaparecer.
 - `missing_extension`: el documento declara un anexo cuyo archivo no está en `extensions/`. El
-  documento no se cuenta como válido y el issue apunta a `extensions.<id>.src`.
+  documento no se cuenta como válido, y hay **una sola failure por documento**: si faltan varios
+  anexos, la failure lleva un issue por anexo, cada uno apuntando a `extensions.<id>.src`.
 
 ## Filtrado y búsqueda
 
