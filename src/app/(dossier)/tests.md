@@ -633,7 +633,9 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
 - Renderizado de componentes React (`components/Card.tsx`, `FilterBar.tsx`, `DossierBrowser.tsx`,
   `DossierDocument.tsx`, `DocumentError.tsx`, `ViewSwitcher.tsx`): no hay runner de DOM. Las seis
   vistas de `components/views/*` sí se renderizan con `react-dom/server` (`renderToStaticMarkup`)
-  en `table-view.test.tsx`, `views-render.test.tsx` y `views.bugs.test.tsx`; lo que no hay es
+  en `table-view.test.tsx`, `views-render.test.tsx`, `views.bugs.test.tsx`,
+  `views.default-facet.edge.test.tsx` y `views.group.edge.test.tsx`; `DossierBrowser` se renderiza
+  igual en `filters-views.edge.test.tsx` y `views.default-facet.edge.test.tsx`; lo que no hay es
   interacción (eventos, `useState`, hydration). El resto se verifica con `bun run build`, la
   prueba de runtime con `curl` y el recorrido manual en navegador de la ronda de vistas.
 - La ruta `e/[file]/route.ts`: el `GET` se invoca con un `Request` real en
