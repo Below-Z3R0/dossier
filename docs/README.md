@@ -1,8 +1,8 @@
 # Documentación — Dossier
 
-Dossier es un visor de documentos JSON: el agente (o el autor) escribe `data/<slug>.json`, la app
-lo lee en el servidor en cada request, lo valida contra `dossier.v1` y lo renderiza en `/d/<slug>`.
-El dato es el archivo; cambiar el JSON y recargar actualiza la página.
+Dossier es un visor de documentos JSON: el autor escribe `data/<slug>.json`, la app lo lee en el
+servidor en cada request, lo valida contra `dossier.v1` o `dossier.v2` y lo renderiza en
+`/d/<slug>`. El dato es el archivo; cambiar el JSON y recargar actualiza la página.
 
 ![Índice de Dossier en tema oscuro](screenshot.png)
 
@@ -11,30 +11,34 @@ El dato es el archivo; cambiar el JSON y recargar actualiza la página.
 ```text
 docs/
   README.md          <- este archivo: índice general
-  schema.md          <- contrato dossier.v1 (campos, límites, filtros, versionado)
+  schema.md          <- contrato dossier.v1 y dossier.v2 (campos, límites, filtros, vistas, versionado)
   theming/           <- las 4 paletas, tokens, anti-FOUC y cómo agregar una paleta
   motion/            <- LazyMotion + m: qué está montado y cómo agregar animaciones
-  components/        <- UI compartida: atoms, hooks, animations, skeletons, barrel
+  components/        <- UI compartida: atoms, hooks, animations, skeletons, barrels
   data/              <- cómo entran los datos: data/*.json, flujo, validación y check
+  views/             <- las seis vistas declaradas, las relaciones y el conmutador
+  extensions/        <- los anexos HTML: contrato, ruta /e/[src].html y aislamiento
   decisions/         <- decisiones técnicas con contexto y alternativas descartadas
-  graphify/          <- output del grafo de código (generado, no se trackea)
+  graphify/          <- output del grafo de código (generado, se commitea solo graph.html)
   screenshot.png     <- captura del índice
 ```
 
 Los módulos con código tienen además su documentación al lado del código:
-`src/app/(dossier)/README.md` (dominio: rutas, service, puerto, componentes, tests y bugs) y
+`src/app/(dossier)/README.md` (dominio: rutas, services, puertos, componentes, tests y bugs) y
 `src/components/README.md` (sistema de diseño compartido).
 
 ## Los módulos
 
 | Módulo | Qué documenta |
 |---|---|
-| [`schema.md`](schema.md) | El contrato `dossier.v1`: raíz, `meta`, `facets`, `search`, `items`, `footer` y versionado |
+| [`schema.md`](schema.md) | El contrato `dossier.v1` y `dossier.v2`: raíz, `meta`, `facets`, `search`, `items`, `footer`, `views`, `relations`, `extensions` y versionado |
 | [`theming/`](theming/README.md) | Las 4 paletas, los 45 tokens, `ThemeProvider`, anti-FOUC y receta [`paleta-nueva.md`](theming/paleta-nueva.md) |
 | [`motion/`](motion/README.md) | `LazyMotion` con `domAnimation`, reglas de `m` y cómo sumar primitivas |
-| [`components/`](components/README.md) | Atomic design aplicado a la UI compartida, hooks, skeletons, barrel y client/server |
+| [`components/`](components/README.md) | Atomic design aplicado a la UI compartida, hooks, skeletons, barrels y client/server |
 | [`data/`](data/README.md) | `data/*.json`, flujo archivo → puerto → service → componentes, validación y `bun run check` |
-| [`decisions/`](decisions/README.md) | Por qué Bun, JSON local, sin Supabase/auth, controles nativos, proxy de 404 y arquitectura modular |
+| [`views/`](views/README.md) | Las seis vistas declaradas (`cards`, `board`, `table`, `outline`, `mindmap`, `graph`), las relaciones entre fichas y cómo se renderizan |
+| [`extensions/`](extensions/README.md) | Los anexos HTML: contrato `extensions[]`, ruta `/e/[src>.html`, cabeceras de aislamiento y `missing_extension` |
+| [`decisions/`](decisions/README.md) | Por qué Bun, JSON local, sin Supabase/auth, controles nativos, proxy de 404, arquitectura modular, `dossier.v2` y los anexos sandbox |
 | [`graphify/`](graphify/README.md) | Cómo generar y consultar el grafo de dependencias |
 
 ## Dónde empezar
@@ -44,6 +48,8 @@ Los módulos con código tienen además su documentación al lado del código:
 | Levantar el proyecto | [`../README.md`](../README.md) |
 | Escribir o editar un dossier | [`data/README.md`](data/README.md) y [`schema.md`](schema.md) |
 | Agregar un campo o sección al JSON | [`schema.md`](schema.md) y [`../src/app/(dossier)/README.md`](<../src/app/(dossier)/README.md>) |
+| Entender las vistas declaradas | [`views/README.md`](views/README.md) y [`schema.md`](schema.md) |
+| Entender los anexos HTML | [`extensions/README.md`](extensions/README.md) |
 | Cambiar o agregar un tema | [`theming/README.md`](theming/README.md) y [`theming/paleta-nueva.md`](theming/paleta-nueva.md) |
 | Agregar una animación | [`motion/README.md`](motion/README.md) |
 | Agregar UI compartida | [`components/README.md`](components/README.md) |

@@ -17,7 +17,8 @@ sistema de archivos, solo recibe props.
 
 ```text
 src/components/
-  components.ts            barrel: API pública (ThemeSwitcher, LazyMotion, domAnimation)
+  client-components.ts     barrel de la UI cliente (ThemeSwitcher, LazyMotion, domAnimation)
+  scheletons.ts            barrel de los skeletons (DocumentSkeleton, HomePageSkeleton, SkeletonPulse)
   types.ts                 contratos de props de la UI compartida
   atoms/ThemeSwitcher.tsx  botón + menú de las 4 paletas (client)
   hooks/themeProvider.tsx  wrapper de next-themes

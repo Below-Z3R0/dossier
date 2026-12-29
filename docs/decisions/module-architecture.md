@@ -16,15 +16,18 @@ validación, acceso a disco y lógica en un `lib` que no existe en el árbol can
 ## Decisión
 
 - **Dominio = módulo** en `src/app/(dossier)/`: `page.tsx` (`/`), `d/[slug]/page.tsx`,
-  `components/` (Card, FilterBar, DossierBrowser, DossierDocument, DocumentError), `services/`
-  (`documents-service.ts`, `document-filters.ts`), `ports/document-repository.ts`,
-  `composition.ts`, `schemas.ts`, `types.ts`, `__tests__/` y sus docs (`README.md`, `tests.md`,
-  `bugs.md`). El route group `(dossier)` no agrega segmento a las URLs.
-- **Puerto y adapter**: el service no conoce `node:fs`; el adapter vive en
-  `src/infrastructure/fs/FileDocumentRepository.ts` y solo importa el puerto y
-  `@/utilities/slug`. Cambiar de fuente es otro adapter + `composition.ts`.
-- **UI compartida** en `src/components/` (atoms, hooks, animations, skeletons, `components.ts`,
-  `types.ts`), con tokens y `theming.v2.ts`.
+  `e/[file]/route.ts` (anexos HTML), `components/` (Card, FilterBar, DossierBrowser,
+  DossierDocument, DocumentError, ViewSwitcher, `views/`), `services/` (`documents-service.ts`,
+  `document-filters.ts`, `facet-value.ts`, `view-models.ts`, `extensions-service.ts`),
+  `ports/document-repository.ts`, `ports/extension-repository.ts`, `composition.ts`, `schemas.ts`,
+  `types.ts`, `__tests__/` y sus docs (`README.md`, `tests.md`, `bugs.md`). El route group
+  `(dossier)` no agrega segmento a las URLs.
+- **Puerto y adapter**: el service no conoce `node:fs`; los adapters viven en
+  `src/infrastructure/fs/FileDocumentRepository.ts` y `src/infrastructure/fs/FileExtensionRepository.ts`
+  y solo importan el puerto y `@/utilities/slug`. Cambiar de fuente es otro adapter +
+  `composition.ts`.
+- **UI compartida** en `src/components/` (atoms, hooks, animations, skeletons, `client-components.ts`,
+  `scheletons.ts`, `types.ts`), con tokens y `theming.v2.ts`.
 - **Helpers puros** en `src/utilities/` (slug, normalización de texto).
 - Los componentes del dominio no importan Next ni `fs`; reciben props tipadas desde `types.ts`.
 - La verificación y los tests de borde viven en `__tests__/` del dominio; el revisor y el tester
