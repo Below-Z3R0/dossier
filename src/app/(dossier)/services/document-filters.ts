@@ -1,5 +1,6 @@
 import { normalizeText } from "@/utilities/text";
 import type { DocumentItem, Facet, FacetOption } from "../types";
+import { facetValue } from "./facet-value";
 
 function searchableText(item: DocumentItem): string {
   const parts: string[] = [item.title, item.subtitle ?? "", item.summary ?? ""];
@@ -26,7 +27,7 @@ export function filterItems(
   return items.filter((item) => {
     for (const [facetId, selectedValue] of Object.entries(selectedFacets)) {
       if (selectedValue === "all") continue;
-      if (item.facets?.[facetId] !== selectedValue) return false;
+      if (facetValue(item, facetId) !== selectedValue) return false;
     }
     if (terms.length === 0) return true;
     const haystack = normalizeText(searchableText(item));
@@ -41,7 +42,7 @@ export function facetOptions(
   if (facet.options.length > 0) return facet.options;
   const values = new Set<string>();
   for (const item of items) {
-    const value = item.facets?.[facet.id];
+    const value = facetValue(item, facet.id);
     if (value) values.add(value);
   }
   return [...values]

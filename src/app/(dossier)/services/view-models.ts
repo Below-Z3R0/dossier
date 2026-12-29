@@ -15,6 +15,7 @@ import type {
   TreeNode,
   ViewSpec,
 } from "../types";
+import { facetValue } from "./facet-value";
 
 export const SIN_VALOR_KEY = "__sin-valor";
 
@@ -69,7 +70,7 @@ export function boardColumns(
   const withoutValue: DocumentItem[] = [];
 
   for (const item of items) {
-    const value = item.facets?.[facet.id];
+    const value = facetValue(item, facet.id);
     if (!value) {
       withoutValue.push(item);
       continue;
@@ -151,7 +152,7 @@ export function tableCell(
 
   if (column.startsWith("facet:")) {
     const facetId = column.slice("facet:".length);
-    const value = item.facets?.[facetId];
+    const value = facetValue(item, facetId);
     if (!value) return { kind: "empty" };
     const facet = facets.find((candidate) => candidate.id === facetId);
     const option = facet?.options.find(

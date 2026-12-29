@@ -201,8 +201,9 @@ const report = await documentsService.checkData();
 | `ports/document-repository.ts` | 10 | Puerto de acceso a los documentos | `DocumentRepository` (`listSlugs`, `readRaw`, `exists`), `RawReadResult` | — |
 | `ports/extension-repository.ts` | 9 | Puerto de acceso a los anexos HTML | `ExtensionRepository` (`readHtml`, `exists`), `ExtensionReadResult` | — |
 | `services/documents-service.ts` | 177 | Lee, valida, lista, chequea y consulta existencia con el puerto | `createDocumentsService` (`has`, `readDocument`, `listDocuments`, `checkData`), `DocumentsServiceOptions` | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
-| `services/document-filters.ts` | 50 | Filtra por facetas/búsqueda y deriva opciones | `filterItems`, `facetOptions` | `types`, `utilities/text` |
-| `services/view-models.ts` | 454 | Deriva los view-models de las vistas: vista por defecto, columnas del tablero, celdas de tabla, jerarquía, layout de árbol y layout de grafo | `resolveViews`, `resolveActiveViewId`, `viewLabel`, `boardColumns`, `tableCell`, `columnLabel`, `buildHierarchy`, `layoutTree`, `buildGraph`, `VIEW_MODE_LABELS`, constantes de celda | `types` |
+| `services/document-filters.ts` | 51 | Filtra por facetas/búsqueda y deriva opciones | `filterItems`, `facetOptions` | `types`, `utilities/text`, `services/facet-value` |
+| `services/view-models.ts` | 455 | Deriva los view-models de las vistas: vista por defecto, columnas del tablero, celdas de tabla, jerarquía, layout de árbol y layout de grafo | `resolveViews`, `resolveActiveViewId`, `viewLabel`, `boardColumns`, `tableCell`, `columnLabel`, `buildHierarchy`, `layoutTree`, `buildGraph`, `VIEW_MODE_LABELS`, constantes de celda | `types`, `services/facet-value` |
+| `services/facet-value.ts` | 11 | Lee el valor propio de una faceta en una ficha sin heredar del prototipo | `facetValue` | `types` |
 | `services/extensions-service.ts` | 22 | Valida el `src` y delega la lectura del anexo | `createExtensionsService` (`read`, `exists`) | `ports/extension-repository` |
 | `composition.ts` | 16 | Arma los services con los adapters fs sobre `data/` y `extensions/` | `documentsService`, `extensionsService`, `createDocumentsService` | `infrastructure/fs/FileDocumentRepository`, `infrastructure/fs/FileExtensionRepository`, `services/documents-service`, `services/extensions-service` |
 | `components/Card.tsx` | 133 | Dibuja una ficha completa con badges, chips, campos, lista, avisos, links y el link del anexo | `Card` | `types`, `components/badge-tones`, `components/views/ExtensionLink` |
@@ -368,6 +369,18 @@ Los tests viven en `tests.md` (19 archivos) y este README se lista en `docs/READ
   comparar claves; seguiría dejando dos espacios de nombres que hay que mantener sincronizados.
 - **Costo:** `BoardColumn` es una unión discriminada (`kind`) y las aserciones sobre `column.key`
   del tablero ahora comparan la clave namespaced, no el valor crudo.
+
+### Las facetas se leen por clave propia con `Object.hasOwn`
+
+- **Por qué:** un id de faceta puede ser `toString`, `valueOf` o cualquier otro nombre que exista en
+  `Object.prototype` (el schema sólo reserva `__proto__`, `constructor` y `prototype`). La lectura
+  `item.facets?.[facetId]` devolvía entonces la función heredada cuando la ficha no tenía esa clave
+  propia, y esa función terminaba en el bucket del tablero, en la celda de la tabla o en la etiqueta
+  del grupo. `facetValue` lee con `Object.hasOwn` y devuelve `undefined` cuando la clave no es propia.
+- **Alternativa descartada:** endurecer el schema y rechazar los ids que colisionen con el
+  prototipo; rompe la aceptación del contrato v1 y v2 sin necesidad, porque el dato es válido.
+- **Costo:** un módulo de 11 líneas (`services/facet-value.ts`) y que toda lectura de `item.facets`
+  pase por él en vez de indexar el objeto directamente.
 
 ### 404 real con `loading.tsx` vía `proxy.ts`
 
