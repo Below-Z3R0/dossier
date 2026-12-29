@@ -223,6 +223,7 @@ export function buildHierarchy(
         for (const item of column.items) roots.push(itemNode(item));
         continue;
       }
+      if (column.items.length === 0) continue;
       roots.push({
         id: `group:${facet.id}:${column.value}`,
         label: column.label,

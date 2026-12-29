@@ -205,13 +205,38 @@ describe("views-hierarchy · buildHierarchy con groupBy y con relaciones", () =>
       groupBy: "plan",
       facets: [facet],
     });
-    expect(hierarchy.map((node) => node.id)).toEqual([
-      "group:plan:D",
-      "group:plan:T",
-    ]);
+    expect(hierarchy.map((node) => node.id)).toEqual(["group:plan:T"]);
+    expect(hierarchy[0]?.children.map((child) => child.id)).toEqual(["c"]);
+    expect(hierarchy[0]?.subtitle).toBe("1 ficha");
+  });
+
+  test("con groupBy una opción sin fichas no crea grupo", () => {
+    const visible = items.filter((item) => item.id === "c");
+    const hierarchy = buildHierarchy(visible, [], {
+      groupBy: "plan",
+      facets: [facet],
+    });
+    expect(hierarchy.some((node) => node.id === "group:plan:D")).toBe(false);
+    expect(hierarchy.some((node) => node.subtitle === "0 fichas")).toBe(false);
+  });
+
+  test("con groupBy y sin ninguna ficha visible no queda ningún grupo", () => {
+    const hierarchy = buildHierarchy([], [], {
+      groupBy: "plan",
+      facets: [facet],
+    });
+    expect(hierarchy).toEqual([]);
+  });
+
+  test("con groupBy las fichas sin valor siguen como raíces sueltas", () => {
+    const visible = items.filter((item) => item.id === "d");
+    const hierarchy = buildHierarchy(visible, [], {
+      groupBy: "plan",
+      facets: [facet],
+    });
+    expect(hierarchy.map((node) => node.id)).toEqual(["d"]);
     expect(hierarchy[0]?.children).toEqual([]);
-    expect(hierarchy[0]?.subtitle).toBe("0 fichas");
-    expect(hierarchy[1]?.children.map((child) => child.id)).toEqual(["c"]);
+    expect(hierarchy[0]?.item?.id).toBe("d");
   });
 
   test("sin groupBy y con relaciones a items filtrados se descartan las aristas", () => {
