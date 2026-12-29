@@ -22,7 +22,7 @@ src/components/
   types.ts                 contratos de props de la UI compartida
   atoms/ThemeSwitcher.tsx  botón + menú de las 4 paletas (client)
   hooks/themeProvider.tsx  wrapper de next-themes
-  hooks/useTheme.tsx       hook tipado: Theme, THEMES, useTheme()
+  hooks/useTheme.tsx       hook tipado: Theme, ThemeData, useTheme()
   hooks/theming.v2.ts      documentación ejecutable de tokens y utilities
   animations/Animations.tsx  re-exporta domAnimation y LazyMotion
   skeletons/SkeletonPulse.tsx, HomePageSkeleton.tsx, DocumentSkeleton.tsx, skeletonindex.tsx

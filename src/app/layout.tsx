@@ -13,8 +13,6 @@ export const metadata: Metadata = {
     "Visor de documentos JSON: encabezado, filtros declarativos, búsqueda y fichas.",
 };
 
-const ANTI_FOUC_SCRIPT = `(function(){try{var k=localStorage.getItem('theme');var c=document.documentElement;var v=['light','dark','rosepine-dark','rosepine-light'];if(k&&v.indexOf(k)>-1){c.classList.remove.apply(c.classList,v);c.classList.add(k);}else{var d=window.matchMedia('(prefers-color-scheme: dark)').matches;c.classList.add(d?'dark':'light');}}catch(e){}})();`;
-
 export default function RootLayout({
   children,
 }: {
@@ -26,25 +24,22 @@ export default function RootLayout({
       className="h-full antialiased scroll-smooth scrollbar-gutter-stable"
       suppressHydrationWarning
     >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: ANTI_FOUC_SCRIPT }} />
-      </head>
-      <ThemeProvider
-        attribute="class"
-        defaultTheme="system"
-        enableSystem
-        themes={["light", "dark", "rosepine-dark", "rosepine-light"]}
-        disableTransitionOnChange
-      >
-        <body className="min-h-full text-[18px] leading-[145%] tracking-[0.18px] text-foreground bg-background font-display">
+      <body className="min-h-full text-[18px] leading-[145%] tracking-[0.18px] text-foreground bg-background font-display">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="rosepine-dark"
+          enableSystem={false}
+          themes={["light", "dark", "rosepine-dark", "rosepine-light"]}
+          disableTransitionOnChange
+        >
           <LazyMotion features={domAnimation} strict>
             <div className="mx-auto flex max-w-4xl justify-end px-4 pt-4">
               <ThemeSwitcher />
             </div>
             {children}
           </LazyMotion>
-        </body>
-      </ThemeProvider>
+        </ThemeProvider>
+      </body>
     </html>
   );
 }

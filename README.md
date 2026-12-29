@@ -43,7 +43,7 @@ sin build por documento y sin base de datos.
 | **Next.js 16 App Router** | Server Components por defecto, `dynamic = "force-dynamic"` para leer en cada request, `loading.tsx` + `error.tsx` |
 | **React 19 + TypeScript estricto** | Un solo islote cliente (`DossierBrowser`) con `useMemo`; props tipadas, sin `any` |
 | **Bun + Biome** | `bun install`, `bun run dev`, `bun test`; lint y formato con un binario |
-| **Tailwind v4 + theming v2** | 4 paletas (`.light`, `.dark`, `.rosepine-dark`, `.rosepine-light`) con 45 tokens, selector «Paleta» y anti-FOUC inline |
+| **Tailwind v4 + theming v2** | 4 paletas (`.light`, `.dark`, `.rosepine-dark`, `.rosepine-light`) con 45 tokens, selector «Paleta» y anti-FOUC que aporta `next-themes` |
 | **Zod `dossier.v1` / `dossier.v2`** | Valida raíz, `meta`, `facets`, `search`, `items` y `footer`; v2 suma `views`, `relations`, `extensions` e `items[].extension` con reglas cruzadas y límites |
 | **Vistas declaradas** | `views[]` con seis modos: `cards`, `board`, `table`, `outline`, `mindmap` y `graph`; el conmutador (`ViewSwitcher`) deja cambiar de lente sin salir del documento |
 | **Relaciones entre fichas** | `relations[]` con aristas etiquetadas, sin ciclos ni pares repetidos; alimentan el esquema, el mapa mental y el grafo |
@@ -245,10 +245,11 @@ La especificación completa —reglas de filtrado, tonos, límites, modos de vis
 
 ## Temas
 
-Cuatro paletas con los tokens de `src/app/globals.css`: **Claro**, **Oscuro**, **Rosepine oscuro**
-y **Rosepine claro**. El tema inicial sigue al sistema (`defaultTheme="system"`), el script
-anti-FOUC inline en `<head>` aplica la clase antes del primer pintado y la elección se guarda en
-`localStorage`.
+Cuatro paletas con los tokens de `src/app/globals.css`: **Light**, **Dark**, **Rosepine-Dark**
+y **Rosepine-Light**. El tema inicial es `rosepine-dark` con `enableSystem={false}`;
+`next-themes` inyecta su propio `<script>` anti-FOUC antes del primer pintado (lee
+`localStorage.theme` y aplica la clase al `<html>`) y la elección se guarda en `localStorage`. El
+`ThemeProvider` se monta dentro de `<body>`: no hay `<head>` con script propio ni `prefers-color-scheme`.
 
 El selector está en la barra superior de todas las páginas (`/` y `/d/<slug>`), a la derecha: un
 botón «Cambiar paleta» (`aria-label`, `aria-expanded`) que despliega las 4 opciones con
@@ -270,7 +271,7 @@ extensions/               anexos HTML (un archivo por src declarado)
 scripts/
   check.ts                CLI de bun run check (una línea por archivo + resumen)
 src/app/                  Next.js 16 (App Router)
-  layout.tsx              head con anti-FOUC inline, ThemeProvider padre de body, LazyMotion
+  layout.tsx              ThemeProvider dentro de body (anti-FOUC de next-themes), LazyMotion
   loading.tsx             HomePageSkeleton mientras carga la home
   __no-encontrado/page.tsx  ruta reservada que llama a notFound() (destino del rewrite del proxy)
   not-found.tsx           404 con link al índice
@@ -315,8 +316,8 @@ src/components/
   scheletons.ts           barrel de los skeletons
   types.ts                contrato de props de la UI compartida
   atoms/ThemeSwitcher.tsx botón + menú de paletas con tokens
-  hooks/themeProvider.tsx envuelve next-themes con las 4 paletas y default "system"
-  hooks/useTheme.tsx      hook tipado: Theme, THEMES (labels en español), useTheme()
+  hooks/themeProvider.tsx envuelve next-themes y fija enableSystem={false}, defaultTheme="rosepine-dark" y las 4 paletas
+  hooks/useTheme.tsx      hook tipado: Theme, ThemeData (labels), useTheme()
   hooks/theming.v2.ts     documentación ejecutable de tokens y utilities
   animations/Animations.tsx  re-exporta domAnimation y LazyMotion de motion/react
   skeletons/              SkeletonPulse, HomePageSkeleton, DocumentSkeleton y skeletonindex

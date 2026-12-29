@@ -21,11 +21,11 @@ del dominio `(dossier)`. La lista completa está en
 
 | Qué | Cómo | Resultado esperado |
 |---|---|---|
-| Los props de `ThemeSwitcher` y el tipo del hook | `bun run typecheck` | Sin errores; `useTheme()` devuelve `theme: Theme \| null` |
-| El `ThemeProvider` con sus defaults | `bun run typecheck` + runtime del selector | `enableSystem`, `defaultTheme` y `themes` llegan al provider |
+| Los props de `ThemeSwitcher` y el tipo del hook | `bun run typecheck` | Sin errores; `useTheme()` devuelve `{ theme: Theme, setTheme }` |
+| El `ThemeProvider` con sus defaults | `bun run typecheck` + runtime del selector | Fuerza `enableSystem={false}`, `defaultTheme="rosepine-dark"` y las 4 paletas |
 | La paleta activa y el estado del menú | Runtime en el navegador | El botón declara `aria-expanded`; la opción activa declara `aria-pressed`; el menú se cierra al elegir |
-| La persistencia de la paleta | Runtime en el navegador | La elección queda en `localStorage` y se aplica al recargar (script anti-FOUC de `src/app/layout.tsx`) |
-| El fallback sin paleta guardada | Runtime | El tema inicial sigue al sistema (`prefers-color-scheme`) |
+| La persistencia de la paleta | Runtime en el navegador | La elección queda en `localStorage` y se aplica al recargar (`<script>` anti-FOUC de `next-themes`) |
+| El fallback sin paleta guardada | Runtime | El tema inicial es `rosepine-dark` (`enableSystem={false}`) |
 | Los skeletons de carga | Runtime en `/` y en `/d/<slug>` | `HomePageSkeleton` y `DocumentSkeleton` aparecen mientras carga la ruta |
 | Que los skeletons no dupliquen landmarks | Revisión del HTML servido | Un solo `<main id="main-content">` por página |
 | Que el barrel cliente sea el único importado por la app | `bun run build` | El build compila sin el error de SSR de Turbopack (`vercel/next.js#60449`) |

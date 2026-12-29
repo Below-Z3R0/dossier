@@ -5,33 +5,33 @@ import { useEffect, useState } from "react";
 
 export type Theme = "light" | "dark" | "rosepine-dark" | "rosepine-light";
 
-export const THEMES: { value: Theme; label: string }[] = [
-  { value: "light", label: "Claro" },
-  { value: "dark", label: "Oscuro" },
-  { value: "rosepine-dark", label: "Rosepine oscuro" },
-  { value: "rosepine-light", label: "Rosepine claro" },
+export const ThemeData: string[] = [
+  "Light",
+  "Dark",
+  "Rosepine-Dark",
+  "Rosepine-Light",
 ];
 
-const THEME_VALUES: string[] = THEMES.map((item) => item.value);
-
-function isTheme(value: string | undefined): value is Theme {
-  return value !== undefined && THEME_VALUES.includes(value);
-}
-
 export function useTheme() {
-  const { resolvedTheme, setTheme: setNextTheme } = useNextTheme();
+  const { setTheme: setNextTheme, resolvedTheme } = useNextTheme();
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  const theme: Theme | null =
-    mounted && isTheme(resolvedTheme) ? resolvedTheme : null;
+  const currentTheme: Theme =
+    mounted &&
+    (resolvedTheme === "dark" ||
+      resolvedTheme === "light" ||
+      resolvedTheme === "rosepine-dark" ||
+      resolvedTheme === "rosepine-light")
+      ? resolvedTheme
+      : "rosepine-dark";
 
   const setTheme = (newTheme: Theme) => {
     setNextTheme(newTheme);
   };
 
-  return { theme, setTheme, mounted };
+  return { theme: currentTheme, setTheme };
 }

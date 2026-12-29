@@ -18,24 +18,26 @@ variables de `src/app/globals.css`; documentos relacionados: `docs/README.md`,
   `BackgroundFX`, etc.): solo `domAnimation`, `LazyMotion` y los skeletons.
 - No tiene un barrel único: la UI cliente se importa de `client-components.ts` y los skeletons de
   `scheletons.ts`.
-- No monta el `ThemeProvider` ni el script anti-FOUC: eso vive en `src/app/layout.tsx`.
+- No monta el `ThemeProvider`: eso vive en `src/app/layout.tsx` (dentro de `<body>`; el `<script>` anti-FOUC lo aporta `next-themes`).
 - No tiene iconos propios ni usa librerías de iconos; los símbolos son texto (`◐`, `✓`).
 
 ## Features
 
 ### Theming v2
 
-- **Entrada:** `ThemeProvider` (wrapper de `next-themes`) recibe las props del provider con defaults
-  `enableSystem = true`, `defaultTheme = "system"` y `themes = ["light", "dark", "rosepine-dark",
-  "rosepine-light"]`; `ThemeSwitcher` acepta `className?: string`.
-- **Salida:** `useTheme()` devuelve `{ theme, setTheme, mounted }` con `theme: Theme | null` (`null`
-  mientras `mounted` es `false`: no afirma ninguna paleta; `ThemeSwitcher` usa `mounted` para el
-  estado activo); `THEMES` trae los labels en español;
-  `ThemeSwitcher` dibuja el botón «Cambiar paleta» con `aria-expanded`, el menú desplegable con
-  `aria-pressed` en la activa y se cierra al elegir.
-- **Errores:** no lanza; si `localStorage` no tiene una paleta válida, el script anti-FOUC de
-  `layout.tsx` cae a `prefers-color-scheme` y `next-themes` aplica `system`. Los temas se cambian con
-  `disableTransitionOnChange` para evitar transiciones globales.
+- **Entrada:** `ThemeProvider` (wrapper de `next-themes`) recibe `ComponentProps<typeof
+  NextThemesProvider>` y **fuerza** después de `{...props}`: `enableSystem={false}`,
+  `defaultTheme="rosepine-dark"`, `forcedTheme={undefined}` y `themes=["light", "dark",
+  "rosepine-dark", "rosepine-light"]`; `ThemeSwitcher` acepta `className?: string`.
+- **Salida:** `useTheme()` devuelve `{ theme, setTheme }` con `theme: Theme` (siempre un valor:
+  hasta montar cae a `"rosepine-dark"`; el montaje se maneja con un `useEffect` interno);
+  `ThemeData` trae los labels `["Light", "Dark", "Rosepine-Dark", "Rosepine-Light"]` y
+  `ThemeSwitcher` los pasa por `toLowerCase()` para obtener el `Theme`; `ThemeSwitcher` dibuja el
+  botón «Cambiar paleta» con `aria-expanded`, el menú desplegable con `aria-pressed` en la activa y
+  se cierra al elegir.
+- **Errores:** no lanza; sin elección guardada, `next-themes` aplica `defaultTheme` (`rosepine-dark`)
+  e inyecta su `<script>` anti-FOUC antes de los children del provider (no hay script propio en el
+  layout). Los temas se cambian con `disableTransitionOnChange` para evitar transiciones globales.
 
 ### Animación (`motion` v14)
 
@@ -70,7 +72,7 @@ import {
 import { ThemeProvider } from "@/components/hooks/themeProvider";
 import { DocumentSkeleton } from "@/components/scheletons";
 
-<ThemeProvider attribute="class" defaultTheme="system" enableSystem themes={[...]} disableTransitionOnChange>
+<ThemeProvider attribute="class" defaultTheme="rosepine-dark" enableSystem={false} themes={[...]} disableTransitionOnChange>
   <LazyMotion features={domAnimation} strict>
     <ThemeSwitcher />
     {children}
@@ -97,9 +99,9 @@ import { DocumentSkeleton } from "@/components/scheletons";
 | `client-components.ts` | 2 | Barrel de la UI cliente | `domAnimation`, `LazyMotion`, `ThemeSwitcher` | `animations/Animations`, `atoms/ThemeSwitcher` |
 | `scheletons.ts` | 5 | Barrel de los skeletons | `DocumentSkeleton`, `HomePageSkeleton`, `SkeletonPulse` | `skeletons/skeletonindex` |
 | `types.ts` | 3 | Contratos de props de la UI compartida | `ThemeSwitcherProps` | — |
-| `atoms/ThemeSwitcher.tsx` | 50 | Botón y menú de las 4 paletas con `aria-expanded`/`aria-pressed` | `ThemeSwitcher` | `hooks/useTheme`, `types` |
-| `hooks/themeProvider.tsx` | 25 | Envuelve `next-themes` con las 4 paletas y default `system` | `ThemeProvider` | `next-themes` |
-| `hooks/useTheme.tsx` | 37 | Hook tipado de tema con `mounted` y labels en español | `Theme`, `THEMES`, `useTheme` | `next-themes` |
+| `atoms/ThemeSwitcher.tsx` | 51 | Botón y menú de las 4 paletas con `aria-expanded`/`aria-pressed`, desde `ThemeData` | `ThemeSwitcher` | `hooks/useTheme`, `types` |
+| `hooks/themeProvider.tsx` | 21 | Envuelve `next-themes` y fija `enableSystem={false}`, `defaultTheme="rosepine-dark"` y las 4 paletas | `ThemeProvider` | `next-themes` |
+| `hooks/useTheme.tsx` | 37 | Hook tipado de tema con `ThemeData` y fallback `rosepine-dark` hasta montar | `Theme`, `ThemeData`, `useTheme` | `next-themes` |
 | `hooks/theming.v2.ts` | 154 | Documentación ejecutable del sistema de tokens y utilities | `Theme`, `ThemeToken`, `TailwindUtility`, `THEME_PALETTES`, `ALL_TAILWIND_UTILITIES` | — |
 | `animations/Animations.tsx` | 3 | Punto de entrada de `motion/react` para `LazyMotion` | `domAnimation`, `LazyMotion` | `motion/react` |
 | `skeletons/skeletonindex.tsx` | 3 | Barrel interno de skeletons | `DocumentSkeleton`, `HomePageSkeleton`, `SkeletonPulse` | `skeletons/*` |
@@ -122,18 +124,17 @@ Fuera del módulo, los consumidores son `src/app/layout.tsx` (layout con `ThemeP
 - **Costo:** hoy el único consumidor de `motion/react` es el propio layout; las primitivas se
   agregarán cuando un componente las necesite.
 
-### Anti-FOUC inline en `<head>` y `ThemeProvider` envolviendo a `<body>`
+### Anti-FOUC de `next-themes` y `ThemeProvider` dentro de `<body>`
 
-- **Por qué:** el script aplica la clase de paleta antes del primer pintado sin pedir un chunk extra
-  (`next/script` con `beforeInteractive` agrega un script externo y un provider intermedio); con
-  `ThemeProvider` como padre directo de `<body>` (envuelve a `<body>`, sin `<div>` ni providers
-  apilados entre medio) y `LazyMotion` dentro de `body` no hay `<div>` extra rompiendo el layout ni
-  providers apilados que Turbopack rechaza.
-- **Alternativa descartada:** `<Script strategy="beforeInteractive">` y un `<div>` envolvente como en
-  el layout previo a R2.
-- **Costo:** el script usa `dangerouslySetInnerHTML`; la regla `noDangerouslySetInnerHtml` de Biome
-  queda desactivada solo para `src/app/layout.tsx` en `biome.json`, con el script como constante
-  estática sin datos de usuario.
+- **Por qué:** el template y `nextjs-portfolio-standards` pasaron a que `next-themes` 0.4.x inyecte
+  su propio `<script>` inline antes de los children del provider (lee `localStorage.theme`, valida
+  contra `themes` y aplica la clase + `color-scheme`); el provider ahora va **dentro** de `<body>`
+  porque si es hijo de `<html>` ese script queda como hijo de `<html>` y rompe la hidratación. El
+  tema inicial es `rosepine-dark` con `enableSystem={false}`.
+- **Alternativa descartada:** el `ANTI_FOUC_SCRIPT` propio con `dangerouslySetInnerHTML` en `<head>`
+  y el provider envolviendo `<body>` (usado hasta el cambio del template).
+- **Costo:** se depende del script interno de `next-themes`; no hay `prefers-color-scheme` salvo que
+  se vuelva a activar `enableSystem`. Sin override de Biome para `layout.tsx`.
 
 ### `theming.v2.ts` sincronizado, sin tokens inventados
 

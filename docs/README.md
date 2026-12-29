@@ -33,7 +33,7 @@ compartido).
 | Módulo | Qué documenta |
 |---|---|
 | [`schema.md`](schema.md) | El contrato `dossier.v1` y `dossier.v2`: raíz, `meta`, `facets`, `search`, `items`, `footer`, `views`, `relations`, `extensions` y versionado |
-| [`theming/`](theming/README.md) | Las 4 paletas, los 45 tokens, `ThemeProvider`, anti-FOUC y receta [`paleta-nueva.md`](theming/paleta-nueva.md) |
+| [`theming/`](theming/README.md) | Las 4 paletas, los 45 tokens, `ThemeProvider` dentro de body, anti-FOUC de `next-themes` y receta [`paleta-nueva.md`](theming/paleta-nueva.md) |
 | [`motion/`](motion/README.md) | `LazyMotion` con `domAnimation`, reglas de `m` y cómo sumar primitivas |
 | [`components/`](components/README.md) | Atomic design aplicado a la UI compartida, hooks, skeletons, barrels y client/server |
 | [`data/`](data/README.md) | `data/*.json`, flujo archivo → puerto → service → componentes, validación y `bun run check` |
