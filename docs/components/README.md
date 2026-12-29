@@ -27,6 +27,8 @@ src/components/
   animations/Animations.tsx  re-exporta domAnimation y LazyMotion
   skeletons/SkeletonPulse.tsx, HomePageSkeleton.tsx, DocumentSkeleton.tsx, skeletonindex.tsx
   README.md                doc de este módulo
+  tests.md                 cómo se verifica la UI compartida y qué no está cubierto
+  bugs.md                  hallazgos del módulo
 ```
 
 No hay `molecules/` ni `organisms/` compartidos todavía: la UI que existe o es primitiva de
@@ -91,6 +93,7 @@ d/[slug]/page.tsx              (server)
 3. Usá solo tokens de `globals.css`; nada de colores hardcodeados.
 4. Exportalo en `src/components/client-components.ts` (si es cliente) o en
    `src/components/scheletons.ts` (si es un skeleton).
-5. Si es una vista nueva, agregá su skeleton en `skeletons/` y exportalo en `skeletonindex.tsx`.
+5. Si el componente nuevo es un skeleton, agregalo en `skeletons/` y exportalo en
+   `skeletonindex.tsx`.
 6. Actualizá `src/components/README.md` (tabla de archivos con `wc -l` real) y corré las
    verificaciones.

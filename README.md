@@ -327,9 +327,14 @@ src/proxy.ts              rewrite a 404 antes del render si /d/<slug> no existe
 docs/
   README.md               índice de la documentación
   schema.md               contrato dossier.v1 y dossier.v2
+  data/README.md          cómo entran los datos, el flujo y el check
   views/README.md         las seis vistas declaradas y las relaciones
   extensions/README.md    los anexos HTML y su modelo de aislamiento
+  components/README.md    la UI compartida y sus dos barrels
+  theming/                las 4 paletas, los tokens y la receta de una paleta nueva
+  motion/                 LazyMotion + m
   decisions/              decisiones técnicas con contexto y alternativas descartadas
+  graphify/               el grafo de dependencias del código
   screenshot.png          captura del índice
 ```
 

@@ -24,8 +24,9 @@ docs/
 ```
 
 Los módulos con código tienen además su documentación al lado del código:
-`src/app/(dossier)/README.md` (dominio: rutas, services, puertos, componentes, tests y bugs) y
-`src/components/README.md` (sistema de diseño compartido).
+`src/app/(dossier)/README.md`, `tests.md` y `bugs.md` (dominio: rutas, services, puertos,
+componentes, tests y bugs) y `src/components/README.md`, `tests.md` y `bugs.md` (sistema de diseño
+compartido).
 
 ## Los módulos
 
