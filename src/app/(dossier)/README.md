@@ -225,6 +225,42 @@ const report = await documentsService.checkData();
 | `d/[slug]/loading.tsx` | 5 | Estado de carga de `/d/[slug]` con `DocumentSkeleton` | `Loading` (default) | `components/scheletons` |
 | `e/[file]/route.ts` | 45 | Ruta `/e/[file]`: sirve el HTML del anexo con cabeceras de aislamiento | `GET` | `composition` |
 
+### Bloques de `schemas.ts`
+
+| Bloque | Qué resuelve |
+|---|---|
+| `isoDateSchema` | Fecha `YYYY-MM-DD` que además existe en el calendario (round-trip UTC) |
+| `hrefSchema` | Enlace `http`/`https` con host, recortado y normalizado |
+| `RESERVED_KEYS`, `ID_PATTERN` | Claves de prototipo prohibidas y patrón de los ids de ficha, faceta, vista y relación |
+| `metaSchema`, `searchSchema` | Encabezado y búsqueda del documento |
+| `facetOptionSchema`, `facetSchema` | Opciones y facetas, con `options: []` sólo en `select` y `all_label` sólo en `segmented` |
+| `badgeSchema`, `fieldSchema`, `listSchema`, `calloutSchema`, `linkSchema`, `itemSchema` | Las partes de una ficha y su armado (`itemShape`) |
+| `viewModeSchema`, `BASE_COLUMNS`, `tableColumnSchema` | Los seis modos de vista y las columnas válidas de la tabla |
+| `viewShape` y los seis `*ViewSchema` | La forma de `views[]` como unión discriminada por `mode` |
+| `relationSchema` | La forma de una arista entre fichas |
+| `extensionKindSchema`, `extensionSchema` | La forma de un anexo HTML y su `kind` |
+| `refineCommon` | Reglas cruzadas de v1 y v2: facetas duplicadas, `default`, ids de ficha, facetas no declaradas, valor `all` reservado |
+| `findCycle` | Detección de ciclos en `relations[]` (DFS con `visited`/`onPath`) |
+| `refineV2` | Reglas de v2: id y `default` de vista, `groupBy`, columnas, `graph` sin relaciones, relaciones, in-degree de las vistas jerárquicas, extensiones y `items[].extension` |
+| `refineV1` | Rechaza `items[].extension` en un documento v1 |
+| `documentV1Schema`, `documentV2Schema`, `documentSchema` | Los dos contratos y su unión discriminada por `schema` |
+
+### Bloques de `view-models.ts`
+
+| Bloque | Qué resuelve |
+|---|---|
+| `SIN_VALOR_KEY`, `TREE_*`, `GRAPH_*` | El centinela de la columna de faltantes y las constantes de celda del árbol y del grafo |
+| `VIEW_MODE_LABELS` | La etiqueta visible de cada modo |
+| `resolveViews`, `resolveActiveViewId`, `viewLabel` | Qué vistas existen, cuál está activa y cómo se etiqueta |
+| `valueColumnKey` | La clave namespaced `value:<valor>` de las columnas de valor del tablero |
+| `boardColumns` | Las columnas del tablero: una por valor declarado, los valores no declarados al final y la columna `Sin <faceta>` |
+| `tableCell` | La celda de una columna de tabla: texto, badges, chips, enlaces, faceta o campo (o vacía) |
+| `columnLabel` | El encabezado de una columna: los campos base en español, el label de la faceta y el del campo |
+| `buildHierarchy` | La jerarquía: por faceta (`groupBy`) o por relaciones, con las huérfanas como raíces |
+| `layoutTree` | El layout del árbol: columnas por profundidad, filas en el orden del documento y aristas padre-hijo |
+| `buildGraph` | El layout del grafo: capas por BFS, aristas visibles y nodos sin aristas como raíces |
+| `itemNode` | El nodo de una ficha dentro de la jerarquía |
+
 Fuera del dominio, el adapter `src/infrastructure/fs/FileDocumentRepository.ts` (79 líneas) y
 `src/infrastructure/fs/FileExtensionRepository.ts` (73 líneas) implementan los dos puertos sobre
 `node:fs`.

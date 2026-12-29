@@ -6,8 +6,8 @@ UI compartida de Dossier: el sistema de theming v2 (4 paletas con `next-themes`)
 paleta, la infraestructura de animación (`motion` vía `LazyMotion`) y los skeletons de carga. Existe
 para que cualquier ruta o módulo de la app aplique el mismo tema, la misma barra y los mismos estados
 de carga sin duplicar tokens ni hooks. Se instala con el repo y su única entrada externa son las
-variables de `src/app/globals.css`; documentos relacionados: `docs/README.md` y
-`../app/(dossier)/README.md`.
+variables de `src/app/globals.css`; documentos relacionados: `docs/README.md`,
+`../app/(dossier)/README.md`, [`tests.md`](tests.md) y [`bugs.md`](bugs.md).
 
 ## Qué NO hace
 
