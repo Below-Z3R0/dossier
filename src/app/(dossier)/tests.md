@@ -440,7 +440,7 @@ y `data/zz-fix-graph.json` borrados; servidor terminado con `kill $(lsof -ti:321
 ## Bugs y observaciones abiertas
 
 Sin rojos en la suite. El tester en contexto cero dejó dos bugs (T-1 y T-2) documentados en
-`bugs-tester.md`, ambos corregidos con tests de regresión en `views.bugs.test.tsx`. Queda abierto
+`bugs.md`, ambos corregidos con tests de regresión en `views.bugs.test.tsx`. Queda abierto
 H-M2 (MEDIO aceptado y documentado, sin cambio de código):
 
 - **H-M2 — carrera entre proxy y página:** si `data/<slug>.json` existe cuando corre `src/proxy.ts`

@@ -323,11 +323,11 @@ Los tests viven en `tests.md` (19 archivos) y este README se lista en `docs/READ
 ### Documentación del dominio mergeada
 
 - **Por qué:** los dos módulos anteriores (eliminados en el refactor) eran dos mitades del mismo
-  flujo; al quedar todo en `src/app/(dossier)/`, un solo `README.md`, `tests.md` y los archivos de
-  hallazgos (`bugs.md`, `bugs-revision.md`, `bugs-tester.md`) evitan documentación cruzada
+  flujo; al quedar todo en `src/app/(dossier)/`, un solo `README.md`, `tests.md` y un solo archivo de
+  hallazgos (`bugs.md`, con los registros de las rondas H-*, V-* y T-*) evitan documentación cruzada
   desactualizada.
 - **Alternativa descartada:** mantener docs separados por carpeta interna.
-- **Costo:** tablas más largas en `tests.md` y en los archivos de hallazgos.
+- **Costo:** tablas más largas en `tests.md` y en el archivo de hallazgos.
 
 ### `dossier.v2` como versión aparte y no como campos opcionales en `v1`
 

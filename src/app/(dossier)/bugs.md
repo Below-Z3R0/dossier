@@ -2,9 +2,9 @@
 
 ## Hallazgos abiertos
 
-Estado tras la ronda de fixes del review de integridad en contexto cero sobre el refactor de
-arquitectura. Los H-A1, H-M1, H-M3 y H-B1..H-B7 quedaron resueltos (ver `## Resueltos`). Queda
-**H-M2** como MEDIO conocido, aceptado y documentado.
+Estado tras las rondas de fixes del review de integridad en contexto cero y del tester en contexto
+cero sobre `dossier.v2`. Los hallazgos de las tres rondas (H-*, V-* y T-*) están resueltos y
+registrados en `## Resueltos`. Queda **H-M2** como MEDIO conocido, aceptado y documentado.
 
 Conteo: **CRÍTICO 0 · ALTO 0 · MEDIO 1 (aceptado) · BAJO 0**.
 
@@ -24,7 +24,197 @@ Conteo: **CRÍTICO 0 · ALTO 0 · MEDIO 1 (aceptado) · BAJO 0**.
 
 ---
 
-## Resueltos de la ronda de fixes
+## Resueltos
+
+### V-M1 — El grafo dejaba una columna muerta y colocaba los nodos sin aristas como los más profundos (MEDIO)
+
+- **Causa:** en `buildGraph` una raíz exigía *no tener* arista entrante **y tener** saliente. Una
+  ficha sin aristas visibles (porque el filtro oculta el otro extremo) no entraba nunca al BFS y
+  recibía `depth = maxDepth + 1`: quedaba en la columna más a la derecha del lienzo y dejaba libre
+  toda la primera columna.
+- **Comportamiento anterior:** con un filtro que ocultaba todas las relaciones, los tres nodos
+  quedaban en `x = 276` con `depth = 1` y el lienzo arrancaba con 276 px de espacio muerto a la
+  izquierda; el lector veía una jerarquía que el JSON no declara.
+- **Comportamiento nuevo:** una raíz es toda ficha sin arista entrante; las fichas sin aristas
+  visibles quedan en la primera columna como raíces y el grafo normaliza la profundidad mínima a 0,
+  así que no queda ninguna columna muerta.
+- **Fix:** commit `2d3bc3f` (`fix(vistas): raíces sin aristas en el grafo y orden del documento en
+  el árbol`), en `src/app/(dossier)/services/view-models.ts` (`buildGraph`).
+- **Test que lo cubre:** `__tests__/views.test.ts` · «las fichas sin aristas visibles quedan como
+  raíces en la primera columna» y «un grafo sin relaciones no deja una columna muerta»; runtime
+  `/d/zz-fix-graph` (verificado en la ronda de fixes, tabla en `tests.md`).
+
+### V-M2 — El mapa mental dibujaba los hermanos al revés que el documento y que su lista (MEDIO)
+
+- **Causa:** el reparto vertical de `layoutTree` recorría la lista aplanada **al revés** e
+  incrementaba el contador hacia arriba: el último hijo del documento recibía `y = 0` (arriba) y el
+  primero el `y` mayor (abajo).
+- **Comportamiento anterior:** el orden visual quedaba invertido respecto del orden del JSON y
+  respecto de la «Lista equivalente» que el propio componente muestra debajo: quien leía la lista y
+  quien miraba el dibujo recorren las ramas en orden inverso (WCAG 1.3.2).
+- **Comportamiento nuevo:** las filas se reparten en el orden del pre-orden (el primer hijo del
+  documento queda arriba) y el padre se centra entre sus hijos.
+- **Fix:** commit `2d3bc3f`, en `src/app/(dossier)/services/view-models.ts` (`layoutTree`).
+- **Test que lo cubre:** `__tests__/views.test.ts` · «los hijos salen en el orden del documento y el
+  primero queda arriba»; runtime `/d/zz-fix-mindmap` (`H1` en `top: 0px`, `H2` en `top: 112px`,
+  `H3` en `top: 224px`).
+
+### V-M3 — En la vista «Tabla» el link del anexo de la ficha desaparecía si no había columna `title` (MEDIO)
+
+- **Causa:** el anexo de una ficha (`items[].extension`) se dibujaba sólo dentro de la celda de la
+  columna `title`, que es una columna opcional.
+- **Comportamiento anterior:** un documento v2 válido con una vista de tabla sin columna `title`
+  mostraba la tabla sin el anexo: en una de las seis vistas el anexo no existía para el lector, sin
+  aviso y contra lo que decía la documentación del módulo.
+- **Comportamiento nuevo:** el anexo va en una columna fija final «Anexo», que sólo aparece si
+  alguna ficha visible tiene anexo; el link no se duplica en la celda de título y la fila sin anexo
+  deja la celda vacía.
+- **Fix:** commit `3f59698` (`fix(vistas): columna de anexo fija en la tabla`), en
+  `src/app/(dossier)/components/views/TableView.tsx`.
+- **Test que lo cubre:** `__tests__/table-view.test.tsx` (5 casos: el anexo se muestra sin columna
+  `title`, la cabecera aparece una sola vez, no se duplica, la columna es condicional y la celda
+  vacía muestra «—»); runtime `/d/zz-fix-temp`.
+
+### V-M4 — `bun run check` contaba una falla por extensión, no por documento (MEDIO)
+
+- **Causa:** `checkData` armaba una `failure` por cada extensión ausente, mientras `total` y
+  `valid` contaban documentos.
+- **Comportamiento anterior:** un documento con dos anexos ausentes producía dos `failures`, así que
+  `total ≠ valid + failures.length` y el resumen final informaba «N con error» contando anexos en
+  vez de documentos rotos.
+- **Comportamiento nuevo:** hay **a lo sumo una failure por documento**: el mensaje es «Falta
+  extensions/<src>.html» (o «Faltan N anexos: …») y lleva un issue por anexo faltante, con el path
+  `extensions.<id>.src`. El documento no se cuenta como válido.
+- **Fix:** commit `68c9ac8` (`fix(vistas): una failure por documento en checkData`), en
+  `src/app/(dossier)/services/documents-service.ts` (`checkData`).
+- **Test que lo cubre:** `__tests__/check.test.ts` · «Dos anexos faltantes dan una sola failure con
+  dos issues»; runtime `bun run check`.
+
+### V-M5 — La documentación raíz seguía describiendo el contrato `dossier.v1` y listaba archivos borrados (MEDIO)
+
+- **Causa:** el candidato introdujo `dossier.v2` (vistas, relaciones, anexos), la ruta `/e/[file]`,
+  el directorio `extensions/` y borró `src/components/components.ts` (lo renombró a
+  `client-components.ts`), sin actualizar la documentación principal.
+- **Comportamiento anterior:** el README raíz afirmaba que el contrato era `dossier.v1` (0
+  menciones de `dossier.v2`), listaba el barrel borrado `components.ts` y decía «9 archivos de
+  test» cuando había 19; `docs/README.md` describía `schema.md` como «contrato dossier.v1» y
+  `docs/components/README.md:20` seguía nombrando el barrel viejo en su árbol.
+- **Comportamiento nuevo:** el README raíz describe `dossier.v1`/`dossier.v2`, las seis vistas, las
+  relaciones, los anexos, la ruta `/e/<src>.html`, el directorio `extensions/` y los barrels reales
+  (`client-components.ts` y `scheletons.ts`), con el árbol y el conteo de tests reales; `docs/README.md`
+  suma los módulos `views/` y `extensions/` y las decisiones nuevas; el árbol de
+  `docs/components/README.md` lista los dos barrels.
+- **Fix:** commit `2fa7fc1` (`docs(v2): README raiz y docs/README al dia con dossier.v2, vistas y
+  anexos`) sobre `README.md`, `docs/README.md`, `docs/components/README.md` y
+  `docs/decisions/module-architecture.md`.
+- **Test que lo cubre:** revisión de doc contra código (documentación, sin test automatizado):
+  `grep -c "dossier.v2" README.md` deja de dar 0, `ls src/components/` muestra los dos barrels y
+  `bun test` reporta 343 tests en 19 archivos.
+
+### V-B1 — Seis Markdown perdían el salto de línea final (BAJO)
+
+- **Causa:** el diff del candidato mostraba `\ No newline at end of file` en seis archivos.
+- **Comportamiento anterior:** `README.md`, `docs/components/README.md`, `docs/motion/README.md`,
+  `src/app/(dossier)/README.md`, `src/app/(dossier)/tests.md` y `src/components/README.md`
+  terminaban en `0x2e` en vez de `0x0a`.
+- **Comportamiento nuevo:** los seis vuelven a terminar con salto de línea.
+- **Fix:** commit `1106a08` (`fix(vistas): salto de línea final en los seis Markdown`).
+- **Test que lo cubre:** `tail -c 1 <archivo> | xxd -p` devuelve `0a` en los seis (sin test
+  automatizado).
+
+### V-B2 — `docs/components/README.md` listaba el barrel borrado en el árbol (BAJO)
+
+- **Causa:** la línea 20 del archivo mostraba `components.ts  barrel: API pública (ThemeSwitcher,
+  LazyMotion, domAnimation)`, un archivo que ya no existe, mientras la línea 44 sí nombraba
+  `client-components.ts`: el documento quedaba internamente contradictorio.
+- **Comportamiento anterior:** quien usara ese árbol como mapa buscaba un archivo que no estaba.
+- **Comportamiento nuevo:** el árbol lista `client-components.ts` (UI cliente) y `scheletons.ts`
+  (skeletons), que son los dos barrels reales.
+- **Fix:** commit `2fa7fc1`, en `docs/components/README.md`.
+- **Test que lo cubre:** `ls src/components/` contra el árbol del documento (sin test automatizado).
+
+### V-B3 — `/e/[file]` se servía sin `frame-ancestors` (BAJO)
+
+- **Causa:** las cabeceras de aislamiento eran `Content-Security-Policy: sandbox allow-scripts
+  allow-popups allow-forms`, `X-Content-Type-Options: nosniff`, `Cache-Control: no-store` y
+  `Referrer-Policy: no-referrer`; faltaba restringir quién podía embeber el anexo.
+- **Comportamiento anterior:** cualquier origen podía encuadrar `/e/<src>.html` (clickjacking sobre
+  su propio contenido), y el banner de aislamiento quedaba incompleto.
+- **Comportamiento nuevo:** la CSP suma `frame-ancestors 'self'`: sólo el propio dominio puede
+  encuadrar el anexo.
+- **Fix:** commit `686c23c` (`fix(vistas): frame-ancestors en la cabecera CSP del anexo`), en
+  `src/app/(dossier)/e/[file]/route.ts` (`SECURITY_HEADERS`).
+- **Test que lo cubre:** `__tests__/extension-route.test.ts` · «el anexo se sirve con
+  `frame-ancestors 'self'`»; runtime `/e/demo-mapa.html`.
+
+### V-B4 — Una relación `from === to` emitía dos issues en el mismo `path` (BAJO)
+
+- **Causa:** el self-loop disparaba las dos reglas: la de «no puede apuntar a la misma ficha» y la
+  de detección de ciclos.
+- **Comportamiento anterior:** el autor recibía dos mensajes en `relations.0.to`, uno redundante.
+- **Comportamiento nuevo:** `findCycle` excluye los self-loops de su entrada, así que la relación a
+  sí misma deja un único issue en `relations[i].to`.
+- **Fix:** commit `f2e57fb` (`fix(vistas): self-loop sin issue de ciclo y contrato de views vacío`),
+  en `src/app/(dossier)/schemas.ts` (`findCycle`).
+- **Test que lo cubre:** `__tests__/schema-v2.test.ts` · «una relación a sí misma deja un solo issue
+  en `relations[i].to`».
+
+### V-B5 — `views: []` era inválido para el schema, pero el contrato y los tests lo contemplaban (BAJO)
+
+- **Causa:** el schema exige al menos una vista (`views: z.array(viewSchema).min(1)`), pero
+  `resolveViews` tenía una rama para el array vacío y el test afirmaba ese comportamiento.
+- **Comportamiento anterior:** el autor que escribiera `views: []` recibía un rechazo en lugar del
+  fallback documentado, y el test verificaba un estado que el contrato real no admitía.
+- **Comportamiento nuevo:** se alinearon las tres piezas: el schema sigue exigiendo al menos una
+  vista, `resolveViews` conserva la rama vacía **como defensa del prop opcional** (si no hay
+  `views`, el documento se muestra en fichas) y el test se renombró para decir exactamente eso.
+- **Fix:** commit `f2e57fb`, en `src/app/(dossier)/schemas.ts` (sin cambios: el contrato ya era
+  «al menos una vista») y en `__tests__/views.test.ts` (nombre del caso) más `docs/schema.md` y
+  `README.md` del dominio.
+- **Test que lo cubre:** `__tests__/schema-v2.test.ts` · «views vacío» (issue en `views`) y
+  `__tests__/views.test.ts` · «views ausente y lista vacía devuelven cards como defensa del prop
+  opcional».
+
+### T-1 — La clave de columna del tablero colisionaba con el centinela `__sin-valor` (MEDIO)
+
+- **Causa:** el centinela que marca la columna de faltantes (`__sin-valor`) vivía en el mismo
+  espacio de nombres que el valor crudo de una opción. Una faceta que declarara una opción con el
+  valor literal `__sin-valor` producía **dos columnas con la misma clave** (React recibe una key
+  duplicada) y `buildHierarchy` tomaba la opción declarada por la columna de faltantes y la
+  desarmaba en raíces sueltas.
+- **Comportamiento anterior:** `boardColumns` devolvía `["__sin-valor", "__sin-valor"]`; el grupo
+  declarado desaparecía de la jerarquía y sus fichas quedaban sueltas en el raíz.
+- **Comportamiento nuevo:** las columnas de valor llevan la clave namespaced `value:<valor>` y la de
+  faltantes conserva `__sin-valor`; `BoardColumn` pasó a ser una unión discriminada con
+  `kind: "value" | "missing"` y el campo `value` (el valor crudo), así que `buildHierarchy` decide
+  por `kind` y no por igualdad de clave. El id de grupo sigue siendo `group:<facetId>:<valor>`.
+- **Fix:** commit `b39b913` (`fix(vistas): T-1 la clave de columna del tablero no colisiona con el
+  centinela`), en `src/app/(dossier)/services/view-models.ts` y `types.ts`.
+- **Test que lo cubre:** `__tests__/views.bugs.test.tsx` — «T-1 · el centinela no colisiona con un
+  valor de opción» (4 casos: claves distintas, etiquetas separadas, jerarquía con el grupo
+  declarado y render SSR sin `console.error`).
+
+### T-2 — La lectura de `item.facets` por id de faceta heredado devolvía la función del prototipo (MEDIO)
+
+- **Causa:** el schema sólo reserva `__proto__`, `constructor` y `prototype` como ids de faceta, así
+  que un id como `toString` es válido. Pero `item.facets?.[facetId]` es una lectura por prototipo:
+  cuando la ficha no tiene esa clave propia, devuelve la función heredada de `Object.prototype` en
+  lugar de `undefined`. Esa función terminaba como valor de faceta: la columna del tablero se armaba
+  con una función, la celda de tabla devolvía una función como texto y la etiqueta del grupo salía
+  con la firma de la función.
+- **Comportamiento anterior:** `boardColumns` devolvía una columna con `key` y `label` =
+  `function toString() { [native code] }`; `tableCell` devolvía `{ kind: "text", text: function … }`;
+  `buildHierarchy` rotulaba el grupo con la firma de la función.
+- **Comportamiento nuevo:** `facetValue` lee con `Object.hasOwn` y devuelve `undefined` cuando la
+  clave no es propia; las cuatro lecturas de `item.facets` del dominio pasan por ese helper. **No
+  se cambió la aceptación del schema**: el bug era la lectura, no el contrato, así que un id de
+  faceta heredado sigue siendo válido.
+- **Fix:** commit `6966d2f` (`fix(vistas): T-2 las facetas se leen por clave propia y no heredan
+  del prototipo`), con el módulo nuevo `src/app/(dossier)/services/facet-value.ts`.
+- **Test que lo cubre:** `__tests__/views.bugs.test.tsx` — «T-2 · la lectura de facetas no hereda
+  del prototipo» (9 casos: `boardColumns`, `tableCell` con y sin valor propio, `buildHierarchy`,
+  `filterItems`, `facetOptions`, el prototipo de `Object` intacto y el schema sigue aceptando el
+  id).
 
 ### H-A1 — `decodeURIComponent` sin guardia: URI malformado daba 500 (ALTO)
 
@@ -124,9 +314,9 @@ Conteo: **CRÍTICO 0 · ALTO 0 · MEDIO 1 (aceptado) · BAJO 0**.
 - **Causa:** la tabla listaba `__tests__/*.test.ts`, `README.md`, `tests.md` y `bugs.md`.
 - **Comportamiento anterior:** incumplía la regla de tabla solo con archivos de producción y
   envejecía con cada test nuevo.
-- **Comportamiento nuevo:** `## Archivos` lista solo los 14 archivos de producción del dominio con
-  `wc -l` real, y los tests viven en `tests.md` (9 archivos). `src/components/README.md` también
-  queda solo con producción (sin fila de `README.md`), con `wc -l` verificados.
+- **Comportamiento nuevo:** `## Archivos` lista solo los archivos de producción del dominio con
+  `wc -l` real, y los tests viven en `tests.md`. `src/components/README.md` también queda solo con
+  producción (sin fila de `README.md`), con `wc -l` verificados.
 - **Fix:** `src/app/(dossier)/README.md`, `src/components/README.md`.
 - **Test que lo cubre:** recuento automático de filas contra `wc -l` (0 mismatch).
 
@@ -141,12 +331,7 @@ Conteo: **CRÍTICO 0 · ALTO 0 · MEDIO 1 (aceptado) · BAJO 0**.
 - **Fix:** `src/components/hooks/useTheme.tsx` y `src/components/README.md` (contrato del hook).
 - **Test que lo cubre:** typecheck/lint/build y runtime del selector («Cambiar paleta» en `/`).
 
----
-
-## Resueltos del refactor base
-
-
-### H1 — `listDocuments` oculta los `.json` con slug inválido
+### H1 — `listDocuments` ocultaba los `.json` con slug inválido
 
 - **Causa:** `listDocuments` filtraba con `SLUG_PATTERN`, descartando archivos reales como
   `data/ronda_6.json` sin ninguna señal en `/`.
@@ -313,12 +498,14 @@ Conteo: **CRÍTICO 0 · ALTO 0 · MEDIO 1 (aceptado) · BAJO 0**.
   sin imports de Next en `src/app/(dossier)/components/` (solo `"use client"` en `FilterBar.tsx` y
   `DossierBrowser.tsx`).
 - `data/dossier-demo.json` sigue validando (8 fichas `E-01`…`E-08`, facetas `plan`, `platform` y
-  `fit`).
+  `fit`; documento `dossier.v2` con seis vistas, cinco relaciones y un anexo).
 - `read_error` e `invalid_json` devuelven mensaje genérico al usuario; el detalle crudo va a
   `console.error("[documents] ...", detail)` en el server. Los `issues` de Zod siguen visibles.
 - Adapter: `lstatSync().isFile()` en `exists` y pre-check en `readRaw` (symlinks rechazados);
   `isValidSlug` en `exists`/`readRaw`; `listSlugs` con `Dirent.isFile()`.
+- Anexos: el `src` se valida con `/^[a-z0-9-]+$/` en el service, en el adapter y en la ruta; el
+  adapter verifica contención dentro de `extensions/` y exige archivo regular.
 - Proxy: `decodeURIComponent` en `try/catch` con rewrite a `/__no-encontrado`; la ruta existe en
   `src/app/__no-encontrado/page.tsx` y llama a `notFound()`.
-- Suite: 9 archivos, 115 tests, 0 fail; `bun run typecheck`, `bun run lint`, `bun run build` y
+- Suite: 19 archivos, 343 tests, 0 fail; `bun run typecheck`, `bun run lint`, `bun run build` y
   `bun run check` en 0. Sin push ni merge.
