@@ -69,9 +69,11 @@ describe("views-hierarchy · in-degree según la vista declarada", () => {
     );
     expect(result.success).toBe(false);
     if (result.success) return;
-    expect(result.error.issues.some((issue) => issue.path.join(".") === "relations.1.to")).toBe(
-      true,
-    );
+    expect(
+      result.error.issues.some(
+        (issue) => issue.path.join(".") === "relations.1.to",
+      ),
+    ).toBe(true);
   });
 
   test("mindmap sin groupBy rechaza in-degree dos", () => {
@@ -86,9 +88,11 @@ describe("views-hierarchy · in-degree según la vista declarada", () => {
     );
     expect(result.success).toBe(false);
     if (result.success) return;
-    expect(result.error.issues.some((issue) => issue.path.join(".") === "relations.1.to")).toBe(
-      true,
-    );
+    expect(
+      result.error.issues.some(
+        (issue) => issue.path.join(".") === "relations.1.to",
+      ),
+    ).toBe(true);
   });
 
   test("mindmap con groupBy admite in-degree dos", () => {
@@ -119,9 +123,11 @@ describe("views-hierarchy · in-degree según la vista declarada", () => {
     );
     expect(result.success).toBe(false);
     if (result.success) return;
-    expect(result.error.issues.some((issue) => issue.path.join(".") === "relations.1.to")).toBe(
-      true,
-    );
+    expect(
+      result.error.issues.some(
+        (issue) => issue.path.join(".") === "relations.1.to",
+      ),
+    ).toBe(true);
   });
 
   test("una vista graph con in-degree dos se acepta", () => {
@@ -178,9 +184,9 @@ describe("views-hierarchy · buildHierarchy con groupBy y con relaciones", () =>
     const hierarchy = buildHierarchy(items, relations, { facets: [facet] });
     expect(hierarchy.map((node) => node.id)).toEqual(["a", "d"]);
     expect(hierarchy[0]?.children.map((child) => child.id)).toEqual(["b"]);
-    expect(hierarchy[0]?.children[0]?.children.map((child) => child.id)).toEqual([
-      "c",
-    ]);
+    expect(
+      hierarchy[0]?.children[0]?.children.map((child) => child.id),
+    ).toEqual(["c"]);
   });
 
   test("un groupBy que no existe cae al árbol por relaciones", () => {
