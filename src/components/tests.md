@@ -13,7 +13,7 @@ bun run build        # build de producción: compila el layout, el barrel y los 
 bun run dev          # runtime: selector de paletas y skeletons de carga
 ```
 
-La suite de tests del repo (`bun test`) **no cubre este módulo**: los 343 tests de 19 archivos son
+La suite de tests del repo (`bun test`) **no cubre este módulo**: los 382 tests de 24 archivos son
 del dominio `(dossier)`. La lista completa está en
 [`../app/(dossier)/tests.md`](<../app/(dossier)/tests.md>).
 
@@ -26,6 +26,8 @@ del dominio `(dossier)`. La lista completa está en
 | La paleta activa y el estado del menú | Runtime en el navegador | El botón declara `aria-expanded`; la opción activa declara `aria-pressed`; el menú se cierra al elegir |
 | La persistencia de la paleta | Runtime en el navegador | La elección queda en `localStorage` y se aplica al recargar (`<script>` anti-FOUC de `next-themes`) |
 | El fallback sin paleta guardada | Runtime | El tema inicial es `rosepine-dark` (`enableSystem={false}`) |
+| El script inline de `next-themes` en el HTML servido | `bun run build` + `PORT=3242 bun run start` + `curl` | Va **dentro de `<body>`** (no en `<head>`), con `("class","theme","rosepine-dark",null,["light","dark","rosepine-dark","rosepine-light"],null,false,true)`: `defaultTheme` `rosepine-dark`, `enableSystem` `false` y las 4 paletas |
+| Que no haya script anti-FOUC propio | `curl` sobre `/` y `/d/dossier-demo` | Ningún `<script>` inline en `<head>` (los de `<head>` son todos externos) y `ANTI_FOUC_SCRIPT` ausente del HTML |
 | Los skeletons de carga | Runtime en `/` y en `/d/<slug>` | `HomePageSkeleton` y `DocumentSkeleton` aparecen mientras carga la ruta |
 | Que los skeletons no dupliquen landmarks | Revisión del HTML servido | Un solo `<main id="main-content">` por página |
 | Que el barrel cliente sea el único importado por la app | `bun run build` | El build compila sin el error de SSR de Turbopack (`vercel/next.js#60449`) |
@@ -36,7 +38,9 @@ del dominio `(dossier)`. La lista completa está en
   `ThemeSwitcher` ni los skeletons. Un cambio en el comportamiento del selector puede pasar el
   typecheck y el build y sólo notarse en el navegador.
 - **Sin runner de DOM**: no hay test de interacción (abrir el menú, elegir una paleta, persistir) ni
-  de hidratación. La verificación es manual sobre el build.
+  de hidratación. La verificación es manual sobre el build; el HTML servido sí se inspeccionó con
+  `curl` (script inline de `next-themes` dentro de `<body>`, `defaultTheme`, `enableSystem` y las
+  cuatro paletas), pero sin aserción automatizada que lo fije.
 - **`theming.v2.ts` no se importa en runtime**: es documentación ejecutable de los tokens; que
   coincida con `globals.css` se revisa a mano, no con un test.
 - **Las primitivas de animación**: `motion` está montado (`LazyMotion features={domAnimation}

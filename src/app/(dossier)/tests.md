@@ -3,13 +3,15 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (19 archivos, 343 tests)
+bun test                                        # toda la suite (24 archivos, 382 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
 
 Los tests usan `bun:test`; los de documentos, check y extensiones crean directorios temporales con
-`mkdtemp` + `os.tmpdir()`, limpiados en `afterAll`/`finally`. Solo `documents.test.ts` lee
+`mkdtemp` + `os.tmpdir()`, limpiados en `afterAll`/`finally`. Los de `read_error` usan `chmod 000`
+sobre un archivo temporal y restauran los permisos antes de borrar el directorio; si el proceso
+corre como root, esos casos se saltan (el SO no da `EACCES`). Solo `documents.test.ts` lee
 `data/dossier-demo.json` del proyecto y `schema.test.ts` lee `examples/dossier-demo.json` (las dos
 copias están en `dossier.v2`). El service se arma en cada test con
 `createDocumentsService(new FileDocumentRepository(dir))`; ningún test toca el disco fuera del
@@ -271,6 +273,62 @@ copias están en `dossier.v2`). El service se arma en cada test con
 | T-2 · el prototipo de Object queda intacto | La corrección no muta `Object.prototype` | — | `Object.prototype.toString` sigue siendo la función y devuelve `[object Object]` |
 | T-2 · el schema sigue aceptando un id de faceta heredado | La aceptación del schema no cambia: el bug era la lectura, no el contrato | documento v2 con faceta `toString` | `success: true` |
 
+
+### `views-hierarchy.edge.test.ts`
+
+13 tests de borde de las vistas jerárquicas: `groupBy` contra relaciones e in-degree (escritos por
+el tester de cierre).
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| in-degree según la vista declarada (7) | El schema admits in-degree 2 sólo si **toda** vista jerárquica trae `groupBy` | `outline`/`mindmap` con y sin `groupBy`, y `graph` solo | `success: true` con `groupBy`; issue en `relations.1.to` sin `groupBy`; `graph` solo acepta; una sola vista jerárquica sin `groupBy` rechaza el documento entero |
+| `buildHierarchy` con `groupBy` y con relaciones (6) | La rama de agrupación ignora las relaciones; sin `groupBy` manda el árbol | items, relaciones y facetas de borde | raíces `group:plan:D`/`group:plan:T` + la ficha sin valor como raíz hoja; la cadena `a → b → c` anida; un `groupBy` inexistente cae al árbol por relaciones; los items filtrados no crean grupos con hijos; el layout no deja aristas fantasma |
+
+### `extensions-read-error.test.ts`
+
+5 tests de la rama `read_error` de anexos: EACCES real con `chmod 000` en un `mkdtemp` de `/tmp`.
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| un archivo sin permiso de lectura devuelve `read_error` con detalle | `readFile` con `EACCES` | `chmod 000` sobre `bloqueado.html` | `{ ok: false, error: "read_error", detail }` con `EACCES` en el detalle |
+| `exists` sigue siendo `true` con el archivo sin permiso | `lstat` no necesita permiso de lectura | el mismo archivo | `true` |
+| el service propaga `read_error` sin convertirlo en `not_found` | El service no degrada el error | `createExtensionsService(repo).read("bloqueado")` | `error: "read_error"` |
+| un src inválido sigue devolviendo `not_found` | La guarda del service | `"no-existe"`, `"Grafico_1"` | `not_found` |
+| la ruta `/e/[file]` responde 500 y loguea `[extensions]` | La rama 500 de la ruta, con un subproceso `bun` que importa la ruta con el `cwd` en el `mkdtemp` | anexo con `chmod 000` | 500 con cuerpo «No se pudo leer la extensión» y un único error en consola con `[extensions]` y el nombre del archivo |
+
+### `extensions-render.test.tsx`
+
+5 tests de render SSR de los anexos con `react-dom/server` (escritos por el tester de cierre).
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| `kind embed` renderiza el iframe con su sandbox y el link | El anexo embebido | extensión `kind: "embed"` | `src="/e/demo-mapa.html"`, `sandbox="allow-scripts allow-popups allow-forms"`, «Ver Mapa», «Abrir en pestaña nueva», `target="_blank"` y `rel="noopener noreferrer"` |
+| `kind link` renderiza el link pero ningún iframe | El anexo de sólo enlace | extensión `kind: "link"` | `href="/e/demo-mapa.html"` y «Abrir en pestaña nueva»; sin `<iframe>` ni «Ver Mapa» |
+| sin extensiones no se renderiza la sección de anexos | La sección condicional | documento sin `extensions` | sin `aria-label="Anexos"` ni `<iframe>` |
+| la ficha con anexo muestra el enlace del anexo | El link por ficha | ficha con `extension` | «Anexo: Mapa» |
+| el texto de la extensión se escapa en el título y el epígrafe | El renderer escapa | `<script>` en el título, `<img onerror>` en el epígrafe | `&lt;script&gt;` y `&lt;img src=x onerror=alert(2)&gt;`; sin `<script>` ni `<img` |
+
+### `filters-views.edge.test.tsx`
+
+12 tests del flujo de filtros + vistas, con lógica pura y SSR de `DossierBrowser` (escritos por el
+tester de cierre).
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| el filtro se aplica antes de cada vista (10) | `filterItems` antes de `boardColumns`, `tableCell`, `buildHierarchy`, `layoutTree` y `buildGraph` | items, facetas y relaciones de borde | la columna declarada queda vacía sin inventar la de faltantes; la celda de una faceta ausente queda vacía; esquema, mapa mental y grafo descartan las aristas con un extremo invisible; con `all` las aristas se conservan; una búsqueda sin coincidencias deja la lista vacía |
+| estado vacío en SSR (3) | Los dos mensajes del estado vacío y el conteo | `DossierBrowser` con items vacíos, con un filtro que no deja fichas y con el filtro por defecto | «Este documento no tiene fichas.»; «Ninguna ficha coincide con los filtros.» con «0 de 4 fichas»; con el default que sí casa, «1 de 4 fichas» y una sola ficha |
+
+### `documents-read-error.test.ts`
+
+4 tests de la rama `read_error` de documentos (EACCES real con `chmod 000`).
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| `readRaw` devuelve `read_error` con el detalle del SO | `readFile` con `EACCES` | `chmod 000` sobre `bloqueado.json` | `error: "read_error"` con `EACCES` en el detalle |
+| `readDocument` traduce el fallo y loguea `[documents]` | El service y su log | el mismo archivo | `error: "read_error"`, mensaje con `data/bloqueado.json` y un error de consola con `[documents]` |
+| `checkData` reporta el documento con error `read_error` | El reporte | el mismo archivo | `total: 1`, `valid: 0`, una failure `bloqueado.json` con `error: "read_error"` |
+| `listSlugs` relanza el error cuando `readdir` falla con `EACCES` | La rama que no es `ENOENT` | directorio con `chmod 000` | lanza con `code === "EACCES"` |
+
 ### `table-view.test.tsx`
 
 5 tests que renderizan `TableView` con `react-dom/server` (`renderToStaticMarkup`), sin DOM.
@@ -437,11 +495,58 @@ y `data/zz-fix-graph.json` borrados; servidor terminado con `kill $(lsof -ti:321
 | `/` | 200 | 200 |
 | `bun run check` | demo y temporal válidos | `OK dossier-demo.json …`, `OK zz-fix-temp.json …`, `2 válido(s), 0 con error` |
 
+
+### Ronda de cierre (tema, anexos y filtros)
+
+`bun run build` (exit 0, `ƒ /`, `ƒ /d/[slug]`, `ƒ /e/[file]`, `ƒ Proxy (Middleware)`) +
+`PORT=3242 bun run start` sobre el worktree; `curl` sin pipes; servidor terminado con
+`kill $(lsof -ti:3242)`; `data/` quedó con sólo `dossier-demo.json`.
+
+| URL | Esperado | Real |
+|---|---|---|
+| `/` | 200 | 200 |
+| `/d/dossier-demo` | 200, 8 cards | 200, 8 `data-slot="card"` |
+| `/e/demo-mapa.html` | 200 con las cinco cabeceras de aislamiento | 200, `content-security-policy: sandbox allow-scripts allow-popups allow-forms; frame-ancestors 'self'`, `x-content-type-options: nosniff`, `cache-control: no-store`, `referrer-policy: no-referrer`, `content-type: text/html; charset=utf-8` |
+| `/e/demo-mapa.html` con `chmod 000` sobre el anexo | 500 con el cuerpo «No se pudo leer la extensión» | 500, `content-type: text/plain;charset=UTF-8`, cuerpo «No se pudo leer la extensión»; permisos restaurados a 644 |
+| `/d/zz-default-vacio` (ficha temporal, `default` de faceta sin ítems) | 200 | 200 con «Ninguna ficha coincide con los filtros.» y «0 de 2 fichas» (bug T-3, ver `bugs-tester-cierre.md`); temporal borrado |
+
+Theming `next-themes` sobre el HTML servido (`/`, build de producción):
+
+| Qué | Esperado | Real |
+|---|---|---|
+| script anti-FOUC propio en `<head>` | ninguno | ninguno: los `<script>` del `<head>` son todos externos (`src`) |
+| `ANTI_FOUC_SCRIPT` en el HTML | ausente | ausente en `/` y en `/d/dossier-demo` |
+| `<script>` inline de `next-themes` | dentro de `<body>` | dentro de `<body>` (después de `</head>`), con `("class","theme","rosepine-dark",null,["light","dark","rosepine-dark","rosepine-light"],null,false,true)` |
+| `defaultTheme` | `rosepine-dark` | `rosepine-dark` |
+| `enableSystem` | `false` | `false` |
+| paletas | 4 | `["light","dark","rosepine-dark","rosepine-light"]` |
+| `/` y `/d/dossier-demo` | 200 | 200 en ambos |
+| botones del conmutador | los seis | «Fichas», «Tablero», «Tabla», «Esquema», «Mapa mental», «Grafo» |
+| anexo raíz | `<iframe>` con sandbox | `<iframe src="/e/demo-mapa.html" sandbox="allow-scripts allow-popups allow-forms">` y «Abrir en pestaña nueva» |
+| anexo de una ficha | link «Anexo: …» | «Anexo: Mapa de ejemplo» |
+
 ## Bugs y observaciones abiertas
 
 Sin rojos en la suite. El tester en contexto cero dejó dos bugs (T-1 y T-2) documentados en
 `bugs.md`, ambos corregidos con tests de regresión en `views.bugs.test.tsx`. Queda abierto
-H-M2 (MEDIO aceptado y documentado, sin cambio de código):
+H-M2 (MEDIO aceptado y documentado, sin cambio de código).
+
+La ronda de cierre (`test/vistas-cierre`) encontró dos bugs nuevos, documentados en
+`bugs-tester-cierre.md` sin tocar el código de la app:
+
+- **T-3 (ALTO) — un `default` de faceta que ningún ítem lleva deja el documento vacío al abrirlo:**
+  el schema valida que `default` esté entre las `options` declaradas pero no que ningún ítem lo
+  lleve; `DossierBrowser` siembra los filtros con `facet.default` y el documento se renderiza
+  vacío («Ninguna ficha coincide con los filtros.») en la primera carga. Reproducido en runtime
+  (`/d/zz-default-vacio` → 200 con «0 de 2 fichas») y en SSR. Con `kind: "select"` y `options: []`
+  el `default` ni siquiera aparece como opción, así que no se puede revertir desde la barra.
+- **T-4 (BAJO) — la vista jerárquica deja grupos vacíos:** con `groupBy`, `buildHierarchy` crea un
+  nodo raíz por cada opción declarada de la faceta, aunque ninguna ficha la lleve («0 fichas»),
+  y en el mapa mental cada grupo vacío suma una caja. Reproducido en SSR
+  (`OutlineView` y `MindMapView` con `groupBy: "plan"`).
+
+Los tests que demuestran ambos quedan como código en `bugs-tester-cierre.md`, no como archivos
+fallando en la suite.
 
 - **H-M2 — carrera entre proxy y página:** si `data/<slug>.json` existe cuando corre `src/proxy.ts`
   pero desaparece antes de que `d/[slug]/page.tsx` lea, `loading.tsx` ya abrió el stream y la UI
@@ -504,8 +609,8 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
 - La ruta `e/[file]/route.ts`: el `GET` se invoca con un `Request` real en
   `extension-route.test.ts` (cabeceras y 404); el HTML servido por el server real queda para la
   prueba de runtime con `curl`.
-- El in-degree de las vistas jerárquicas sólo se prueba con `mindmap` sin `groupBy`; la variante
-  `outline` usa la misma rama de código.
+- El in-degree de las vistas jerárquicas está probado con `outline` y con `mindmap`, con y sin
+  `groupBy` (`views-hierarchy.edge.test.ts`).
 - Páginas del dominio (`(dossier)/page.tsx`, `d/[slug]/page.tsx`, 404) y el proxy de punta a punta:
   cubiertos por la verificación manual de runtime con `curl` (tabla arriba), no por tests automatizados
   de HTTP; `proxy.edge.test.ts` invoca `proxy()` directo con `NextRequest`, sin servidor.
@@ -516,14 +621,12 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
 - Redirección 308 del trailing slash (`/d/<slug>/` → `/d/<slug>`) y normalización de `/d/..` y
   `/d/%2e%2e` a `/`: comportamiento de Next, verificado a mano, no fijado por test.
 - Componentes de `src/components/` (`ThemeSwitcher`, `useTheme`, `themeProvider`): el SSR del botón
-  se verifica con `curl`; apertura del menú, clic en cada paleta y persistencia en `localStorage`
-  no tienen test automatizado.
+  y el script inline de `next-themes` se verifican con `curl` sobre el build (ver «Ronda de cierre»);
+  apertura del menú, clic en cada paleta y persistencia en `localStorage` no tienen test automatizado.
 - Interacción real de filtros y búsqueda en el navegador: queda para QA exploratorio posterior.
-- `read_error` (permisos `EACCES` en `readFile`) y `listDocuments` cuando `readdir` falla con algo
-  distinto de `ENOENT` (se re-lanza): las ramas existen en el service y el adapter, sin test que las
-  dispare; `EISDIR` cubre el caso de error de `readFile` en el edge test.
-- El `read_error` de `FileExtensionRepository` (misma rama sin test que la dispare) y el log
-  `[extensions]` de la ruta `/e/[file]`.
+- `read_error` de documentos y de anexos: cubierto con EACCES real (`chmod 000`) en
+  `documents-read-error.test.ts` y `extensions-read-error.test.ts`; `listDocuments` con `readdir`
+  fallando con algo distinto de `ENOENT` se verifica con el relanzamiento de `EACCES`.
 - Salida por consola y código de salida de `scripts/check.ts`: se verifica a mano con `bun run check`.
 - Límites de tamaño del documento completo (500 fichas recomendadas), longitud de `meta.source`,
   `fields[].value` vacío o array vacío, `chips` vacío: sin regla en el schema.
