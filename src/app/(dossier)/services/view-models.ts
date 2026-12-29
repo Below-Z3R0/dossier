@@ -55,6 +55,10 @@ export function viewLabel(view: ViewSpec): string {
   return view.title ?? VIEW_MODE_LABELS[view.mode];
 }
 
+function valueColumnKey(value: string): string {
+  return `value:${value}`;
+}
+
 export function boardColumns(
   items: DocumentItem[],
   facet: Facet | undefined,
@@ -81,18 +85,27 @@ export function boardColumns(
 
   const declared = new Set(facet.options.map((option) => option.value));
   const columns: BoardColumn[] = facet.options.map((option) => ({
-    key: option.value,
+    kind: "value",
+    key: valueColumnKey(option.value),
     label: option.label,
+    value: option.value,
     items: buckets.get(option.value) ?? [],
   }));
 
   for (const value of seen) {
     if (declared.has(value)) continue;
-    columns.push({ key: value, label: value, items: buckets.get(value) ?? [] });
+    columns.push({
+      kind: "value",
+      key: valueColumnKey(value),
+      label: value,
+      value,
+      items: buckets.get(value) ?? [],
+    });
   }
 
   if (withoutValue.length > 0) {
     columns.push({
+      kind: "missing",
       key: SIN_VALOR_KEY,
       label: `Sin ${facet.label}`,
       items: withoutValue,
@@ -205,12 +218,12 @@ export function buildHierarchy(
   if (options.groupBy && facet) {
     const roots: HierarchyNode[] = [];
     for (const column of boardColumns(items, facet)) {
-      if (column.key === SIN_VALOR_KEY) {
+      if (column.kind === "missing") {
         for (const item of column.items) roots.push(itemNode(item));
         continue;
       }
       roots.push({
-        id: `group:${facet.id}:${column.key}`,
+        id: `group:${facet.id}:${column.value}`,
         label: column.label,
         subtitle: `${column.items.length} ${
           column.items.length === 1 ? "ficha" : "fichas"

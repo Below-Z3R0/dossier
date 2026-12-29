@@ -91,11 +91,21 @@ export type CheckReport = {
   failures: CheckFailure[];
 };
 
-export type BoardColumn = {
-  key: string;
-  label: string;
-  items: DocumentItem[];
-};
+export type BoardColumn =
+  | {
+      kind: "value";
+      key: string;
+      label: string;
+      value: string;
+      items: DocumentItem[];
+    }
+  | {
+      kind: "missing";
+      key: string;
+      label: string;
+      value?: undefined;
+      items: DocumentItem[];
+    };
 
 export type TableCell = {
   kind: "text" | "badges" | "chips" | "links" | "empty";

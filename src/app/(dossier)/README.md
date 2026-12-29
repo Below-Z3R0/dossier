@@ -197,12 +197,12 @@ const report = await documentsService.checkData();
 | Archivo | Líneas | Qué hace | Expone | Depende de |
 |---|---|---|---|---|
 | `schemas.ts` | 710 | Valida `dossier.v1` y `dossier.v2` con Zod y aplica las reglas cruzadas | esquemas (`documentSchema`, `metaSchema`, `facetSchema`, `searchSchema`, `itemSchema`, `viewSchema`, `viewModeSchema`, `relationSchema`, `extensionSchema`, `extensionKindSchema`, `tableColumnSchema`, …) y tipos (`ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`) | `zod` |
-| `types.ts` | 249 | Tipos inferidos del contrato, view-models de las vistas y contratos de props de componentes y service | `DocumentData`, `DocumentItem`, `Facet`, `Tone`, `ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`, `BoardColumn`, `TableCell`, `HierarchyNode`, `TreeLayout`, `GraphLayout`, `ReadDocumentResult`, `ListedDocument`, `CheckReport`, `CardProps`, `FilterBarProps`, `DossierBrowserProps`, `CardsViewProps`, `BoardViewProps`, `TableViewProps`, `HierarchyViewProps`, `GraphViewProps`, `ViewSwitcherProps`, `ExtensionLinkProps`, `DossierDocumentProps`, `DocumentErrorProps` | `zod`, `schemas` |
+| `types.ts` | 259 | Tipos inferidos del contrato, view-models de las vistas y contratos de props de componentes y service | `DocumentData`, `DocumentItem`, `Facet`, `Tone`, `ViewSpec`, `ViewMode`, `TableColumn`, `RelationSpec`, `Extension`, `ExtensionKind`, `BoardColumn`, `TableCell`, `HierarchyNode`, `TreeLayout`, `GraphLayout`, `ReadDocumentResult`, `ListedDocument`, `CheckReport`, `CardProps`, `FilterBarProps`, `DossierBrowserProps`, `CardsViewProps`, `BoardViewProps`, `TableViewProps`, `HierarchyViewProps`, `GraphViewProps`, `ViewSwitcherProps`, `ExtensionLinkProps`, `DossierDocumentProps`, `DocumentErrorProps` | `zod`, `schemas` |
 | `ports/document-repository.ts` | 10 | Puerto de acceso a los documentos | `DocumentRepository` (`listSlugs`, `readRaw`, `exists`), `RawReadResult` | — |
 | `ports/extension-repository.ts` | 9 | Puerto de acceso a los anexos HTML | `ExtensionRepository` (`readHtml`, `exists`), `ExtensionReadResult` | — |
 | `services/documents-service.ts` | 177 | Lee, valida, lista, chequea y consulta existencia con el puerto | `createDocumentsService` (`has`, `readDocument`, `listDocuments`, `checkData`), `DocumentsServiceOptions` | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
 | `services/document-filters.ts` | 50 | Filtra por facetas/búsqueda y deriva opciones | `filterItems`, `facetOptions` | `types`, `utilities/text` |
-| `services/view-models.ts` | 441 | Deriva los view-models de las vistas: vista por defecto, columnas del tablero, celdas de tabla, jerarquía, layout de árbol y layout de grafo | `resolveViews`, `resolveActiveViewId`, `viewLabel`, `boardColumns`, `tableCell`, `columnLabel`, `buildHierarchy`, `layoutTree`, `buildGraph`, `VIEW_MODE_LABELS`, constantes de celda | `types` |
+| `services/view-models.ts` | 454 | Deriva los view-models de las vistas: vista por defecto, columnas del tablero, celdas de tabla, jerarquía, layout de árbol y layout de grafo | `resolveViews`, `resolveActiveViewId`, `viewLabel`, `boardColumns`, `tableCell`, `columnLabel`, `buildHierarchy`, `layoutTree`, `buildGraph`, `VIEW_MODE_LABELS`, constantes de celda | `types` |
 | `services/extensions-service.ts` | 22 | Valida el `src` y delega la lectura del anexo | `createExtensionsService` (`read`, `exists`) | `ports/extension-repository` |
 | `composition.ts` | 16 | Arma los services con los adapters fs sobre `data/` y `extensions/` | `documentsService`, `extensionsService`, `createDocumentsService` | `infrastructure/fs/FileDocumentRepository`, `infrastructure/fs/FileExtensionRepository`, `services/documents-service`, `services/extensions-service` |
 | `components/Card.tsx` | 133 | Dibuja una ficha completa con badges, chips, campos, lista, avisos, links y el link del anexo | `Card` | `types`, `components/badge-tones`, `components/views/ExtensionLink` |
@@ -228,7 +228,7 @@ Fuera del dominio, el adapter `src/infrastructure/fs/FileDocumentRepository.ts` 
 `src/infrastructure/fs/FileExtensionRepository.ts` (73 líneas) implementan los dos puertos sobre
 `node:fs`.
 
-Los tests viven en `tests.md` (13 archivos) y este README se lista en `docs/README.md`.
+Los tests viven en `tests.md` (19 archivos) y este README se lista en `docs/README.md`.
 
 ## Decisiones
 
@@ -354,6 +354,20 @@ Los tests viven en `tests.md` (13 archivos) y este README se lista en `docs/READ
 - **Alternativa descartada:** que cada vista gestione su propia visibilidad con `useState` (seis
   fuentes de verdad y seis formas de filtrar).
 - **Costo:** `DossierBrowser` serializa `views`, `relations` y `extensions` por el borde RSC.
+
+### Claves de columna del tablero namespaced y discriminadas por `kind`
+
+- **Por qué:** la columna de faltantes usaba el centinela `__sin-valor` como clave y las columnas de
+  valor usaban el valor crudo; una opción declarada con el valor literal `__sin-valor` producía dos
+  columnas con la misma clave (clave React duplicada) y `buildHierarchy` tomaba la opción declarada
+  por la columna de faltantes y la desarmaba en raíces sueltas. Ahora las columnas de valor llevan
+  la clave `value:<valor>` y la de faltantes conserva `__sin-valor`; el discriminante `kind`
+  (`value` | `missing`) y el campo `value` separan el valor crudo del centinela sin depender de
+  comparar claves.
+- **Alternativa descartada:** prefijar también la columna de faltantes (`missing:<valor>`) y
+  comparar claves; seguiría dejando dos espacios de nombres que hay que mantener sincronizados.
+- **Costo:** `BoardColumn` es una unión discriminada (`kind`) y las aserciones sobre `column.key`
+  del tablero ahora comparan la clave namespaced, no el valor crudo.
 
 ### 404 real con `loading.tsx` vía `proxy.ts`
 

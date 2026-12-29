@@ -36,22 +36,22 @@ describe("views.edge · boardColumns al borde", () => {
 
   test("con items vacíos salen las columnas declaradas vacías", () => {
     const columns = boardColumns([], facet);
-    expect(columns.map((column) => column.key)).toEqual(["D", "T"]);
+    expect(columns.map((column) => column.key)).toEqual(["value:D", "value:T"]);
     expect(columns.every((column) => column.items.length === 0)).toBe(true);
   });
 
   test("una faceta sin opciones deriva los valores por orden de aparición", () => {
     const columns = boardColumns(items, { ...facet, options: [] });
     expect(columns.map((column) => column.key)).toEqual([
-      "D",
-      "T",
+      "value:D",
+      "value:T",
       SIN_VALOR_KEY,
     ]);
   });
 
   test("un valor repetido acumula en una sola columna", () => {
     const columns = boardColumns(items, facet);
-    const dev = columns.find((column) => column.key === "D");
+    const dev = columns.find((column) => column.value === "D");
     expect(dev?.items.map((item) => item.id)).toEqual(["a", "b"]);
   });
 
@@ -61,7 +61,7 @@ describe("views.edge · boardColumns al borde", () => {
       facet,
     );
     const last = columns[columns.length - 1];
-    expect(last?.key).toBe("Z");
+    expect(last?.value).toBe("Z");
     expect(last?.label).toBe("Z");
   });
 

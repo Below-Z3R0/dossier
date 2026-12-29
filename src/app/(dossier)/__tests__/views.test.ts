@@ -80,7 +80,7 @@ describe("boardColumns", () => {
       item("b", { facets: { plan: "T" } }),
     ];
     const columns = boardColumns(items, planFacet);
-    expect(columns.map((column) => column.key)).toEqual(["D", "T"]);
+    expect(columns.map((column) => column.key)).toEqual(["value:D", "value:T"]);
     expect(columns[0]?.label).toBe("Desarrollo");
     expect(columns[0]?.items.map((entry) => entry.id)).toEqual(["a"]);
   });
@@ -93,7 +93,7 @@ describe("boardColumns", () => {
       item("c", { facets: { plan: "B" } }),
     ];
     const columns = boardColumns(items, derived);
-    expect(columns.map((column) => column.key)).toEqual(["B", "A"]);
+    expect(columns.map((column) => column.key)).toEqual(["value:B", "value:A"]);
     expect(columns[0]?.label).toBe("B");
     expect(columns[0]?.items).toHaveLength(2);
   });
@@ -110,7 +110,11 @@ describe("boardColumns", () => {
   test("un valor fuera de las opciones va al final con su valor", () => {
     const items = [item("a", { facets: { plan: "Z" } })];
     const columns = boardColumns(items, planFacet);
-    expect(columns.map((column) => column.key)).toEqual(["D", "T", "Z"]);
+    expect(columns.map((column) => column.key)).toEqual([
+      "value:D",
+      "value:T",
+      "value:Z",
+    ]);
     expect(columns[2]?.label).toBe("Z");
   });
 
