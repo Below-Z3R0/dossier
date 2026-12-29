@@ -63,7 +63,7 @@ también se rechaza.
 | `label` | string | Nombre visible |
 | `kind` | `"segmented"` \| `"select"` | Botones en fila o desplegable |
 | `options` | array | En `select` pueden ser `[]`: las opciones se derivan de los items |
-| `default` | string | Valor inicial; `"all"` = sin filtrar |
+| `default` | string | Valor inicial; `"all"` = sin filtrar. Sólo se aplica si algún item lleva ese valor; si no, la app arranca en `"all"` |
 | `all_label` | string | Solo en `segmented`; etiqueta del botón «sin filtro» |
 
 Reglas de filtrado:
@@ -72,6 +72,9 @@ Reglas de filtrado:
 - `"all"` no filtra por esa faceta.
 - Un item sin esa clave en `facets` solo aparece en `"all"`.
 - Varias facetas a la vez se combinan con **AND**.
+- El `default` de una faceta es la **selección inicial**: se aplica sólo si al menos un item lleva
+  ese valor en `item.facets[id]`. Si ningún item lo lleva, la app arranca en `"all"` y el documento
+  se ve completo. No es un error de validación: el documento sigue siendo válido.
 
 ## 4. `search`
 

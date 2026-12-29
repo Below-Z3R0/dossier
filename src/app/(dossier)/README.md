@@ -119,13 +119,15 @@ en los componentes. `docs/schema.md` es el contrato y `data/` la única entrada 
 
 ### Filtrado y búsqueda
 
-- **Entrada:** `facets`, `search` e `items` validados; el estado del islote arranca con el `default`
-  de cada faceta (`Object.fromEntries`) y query vacía.
+- **Entrada:** `facets`, `search` e `items` validados; el estado del islote arranca con
+  `initialFacetSelection(facets, items)` — por faceta, el `default` declarado **sólo si algún
+  ítem lleva ese valor** (leído con `facetValue`), y `"all"` en caso contrario — y query vacía.
 - **Salida:** lista de fichas visibles en AND entre facetas, `"all"` sin filtrar, búsqueda sin
   acentos en title/subtitle/summary/chips/fields/list/callouts/search; `facetOptions` deriva
   opciones únicas ordenadas cuando `options` está vacío.
 - **Errores:** ninguno; un documento sin fichas muestra «Este documento no tiene fichas.» y un
-  filtro sin coincidencias muestra «Ninguna ficha coincide con los filtros.».
+  filtro sin coincidencias muestra «Ninguna ficha coincide con los filtros.». Un `default` que
+  ningún ítem lleva no es un error: la app arranca en «Todos» y el documento se ve completo.
 
 ### Vistas declaradas (`views[]`) y anexos (`extensions[]`)
 
@@ -142,7 +144,10 @@ en los componentes. `docs/schema.md` es el contrato y `data/` la única entrada 
   anidada), `mindmap` (layout de árbol propio, SVG de conectores y lista equivalente) y `graph`
   (capas por BFS, aristas etiquetadas y lista equivalente). El árbol reparte las filas en el
   orden del documento (el primer hijo queda arriba) y el grafo deja como raíces de la primera
-  columna las fichas sin aristas visibles, sin columna muerta.
+  columna las fichas sin aristas visibles, sin columna muerta. Las vistas jerárquicas con
+  `groupBy` crean **un grupo por cada valor con fichas visibles**: una opción declarada sin
+  fichas no genera grupo (ni nodo «0 fichas» ni caja vacía en el mapa mental); las fichas sin
+  valor de esa faceta quedan como raíces sueltas.
 - **Anexos:** cada `extensions[]` se muestra al pie del documento con título, epígrafe y link a
   `/e/<src>.html`; los de `kind: "embed"` van en un `<details>` con un `<iframe
   sandbox="allow-scripts allow-popups allow-forms">`. Una ficha con `items[].extension` muestra el
@@ -201,8 +206,8 @@ const report = await documentsService.checkData();
 | `ports/document-repository.ts` | 10 | Puerto de acceso a los documentos | `DocumentRepository` (`listSlugs`, `readRaw`, `exists`), `RawReadResult` | — |
 | `ports/extension-repository.ts` | 9 | Puerto de acceso a los anexos HTML | `ExtensionRepository` (`readHtml`, `exists`), `ExtensionReadResult` | — |
 | `services/documents-service.ts` | 177 | Lee, valida, lista, chequea y consulta existencia con el puerto | `createDocumentsService` (`has`, `readDocument`, `listDocuments`, `checkData`), `DocumentsServiceOptions` | `schemas`, `types`, `ports/document-repository`, `utilities/slug` |
-| `services/document-filters.ts` | 51 | Filtra por facetas/búsqueda y deriva opciones | `filterItems`, `facetOptions` | `types`, `utilities/text`, `services/facet-value` |
-| `services/view-models.ts` | 455 | Deriva los view-models de las vistas: vista por defecto, columnas del tablero, celdas de tabla, jerarquía, layout de árbol y layout de grafo | `resolveViews`, `resolveActiveViewId`, `viewLabel`, `boardColumns`, `tableCell`, `columnLabel`, `buildHierarchy`, `layoutTree`, `buildGraph`, `VIEW_MODE_LABELS`, constantes de celda | `types`, `services/facet-value` |
+| `services/document-filters.ts` | 65 | Filtra por facetas/búsqueda, deriva opciones y arma la selección inicial | `filterItems`, `facetOptions`, `initialFacetSelection` | `types`, `utilities/text`, `services/facet-value` |
+| `services/view-models.ts` | 456 | Deriva los view-models de las vistas: vista por defecto, columnas del tablero, celdas de tabla, jerarquía, layout de árbol y layout de grafo | `resolveViews`, `resolveActiveViewId`, `viewLabel`, `boardColumns`, `tableCell`, `columnLabel`, `buildHierarchy`, `layoutTree`, `buildGraph`, `VIEW_MODE_LABELS`, constantes de celda | `types`, `services/facet-value` |
 | `services/facet-value.ts` | 11 | Lee el valor propio de una faceta en una ficha sin heredar del prototipo | `facetValue` | `types` |
 | `services/extensions-service.ts` | 22 | Valida el `src` y delega la lectura del anexo | `createExtensionsService` (`read`, `exists`) | `ports/extension-repository` |
 | `composition.ts` | 16 | Arma los services con los adapters fs sobre `data/` y `extensions/` | `documentsService`, `extensionsService`, `createDocumentsService` | `infrastructure/fs/FileDocumentRepository`, `infrastructure/fs/FileExtensionRepository`, `services/documents-service`, `services/extensions-service` |
@@ -217,7 +222,7 @@ const report = await documentsService.checkData();
 | `components/views/MindMapView.tsx` | 97 | Mapa mental: layout de árbol, SVG de conectores y lista equivalente | `MindMapView` | `types`, `services/view-models`, `components/views/ExtensionLink`, `components/views/OutlineView` |
 | `components/views/GraphView.tsx` | 132 | Grafo por capas con aristas etiquetadas y lista equivalente | `GraphView` | `types`, `services/view-models`, `components/views/ExtensionLink` |
 | `components/views/ExtensionLink.tsx` | 14 | Link a un anexo HTML servido en `/e/<src>.html` | `ExtensionLink` | `types` |
-| `components/DossierBrowser.tsx` | 177 | Islote con estado de filtros y de vista activa, `useMemo` y estados vacíos | `DossierBrowser` | `types`, `services/document-filters`, `services/view-models`, `components/FilterBar`, `components/ViewSwitcher`, `components/views/*` |
+| `components/DossierBrowser.tsx` | 181 | Islote con estado de filtros y de vista activa, `useMemo` y estados vacíos | `DossierBrowser` | `types`, `services/document-filters`, `services/view-models`, `components/FilterBar`, `components/ViewSwitcher`, `components/views/*` |
 | `components/DossierDocument.tsx` | 112 | Encabezado (con `backHref` opcional), browser, anexos raíz y pie del documento | `DossierDocument` | `types`, `components/DossierBrowser` |
 | `components/DocumentError.tsx` | 44 | Panel de documento inválido con issues y link de vuelta | `DocumentError` | `types` |
 | `page.tsx` | 68 | Ruta `/`: lista los documentos de `data/` | `HomePage` (default) | `next/link`, `composition` |
@@ -256,7 +261,7 @@ const report = await documentsService.checkData();
 | `boardColumns` | Las columnas del tablero: una por valor declarado, los valores no declarados al final y la columna `Sin <faceta>` |
 | `tableCell` | La celda de una columna de tabla: texto, badges, chips, enlaces, faceta o campo (o vacía) |
 | `columnLabel` | El encabezado de una columna: los campos base en español, el label de la faceta y el del campo |
-| `buildHierarchy` | La jerarquía: por faceta (`groupBy`) o por relaciones, con las huérfanas como raíces |
+| `buildHierarchy` | La jerarquía: por faceta (`groupBy`, un grupo por valor con fichas visibles) o por relaciones, con las huérfanas como raíces |
 | `layoutTree` | El layout del árbol: columnas por profundidad, filas en el orden del documento y aristas padre-hijo |
 | `buildGraph` | El layout del grafo: capas por BFS, aristas visibles y nodos sin aristas como raíces |
 | `itemNode` | El nodo de una ficha dentro de la jerarquía |
@@ -265,7 +270,7 @@ Fuera del dominio, el adapter `src/infrastructure/fs/FileDocumentRepository.ts` 
 `src/infrastructure/fs/FileExtensionRepository.ts` (73 líneas) implementan los dos puertos sobre
 `node:fs`.
 
-Los tests viven en `tests.md` (19 archivos) y este README se lista en `docs/README.md`.
+Los tests viven en `tests.md` (26 archivos) y este README se lista en `docs/README.md`.
 
 ## Decisiones
 

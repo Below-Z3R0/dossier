@@ -130,6 +130,9 @@ bun run check
   `chips`, `fields[].value`, `list.items`, `callouts[].text` y `item.search`.
 - `options: []` en un `select` deriva las opciones de los valores presentes en los items
   (`facetOptions`).
+- El `default` de una faceta es la **selección inicial** y sólo se aplica si algún item lleva ese
+  valor: si ningún item lo lleva, la app arranca en «Todos» y el documento se ve completo. No es un
+  error de validación.
 
 ## Relación con el template
 

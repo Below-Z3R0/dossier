@@ -3,7 +3,7 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (24 archivos, 382 tests)
+bun test                                        # toda la suite (26 archivos, 400 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
@@ -276,13 +276,33 @@ copias están en `dossier.v2`). El service se arma en cada test con
 
 ### `views-hierarchy.edge.test.ts`
 
-13 tests de borde de las vistas jerárquicas: `groupBy` contra relaciones e in-degree (escritos por
-el tester de cierre).
+16 tests de borde de las vistas jerárquicas: `groupBy` contra relaciones, in-degree y nodos
+filtrados (escritos por el tester de cierre).
 
 | Test | Qué prueba | Entrada | Salida esperada |
 |---|---|---|---|
 | in-degree según la vista declarada (7) | El schema admits in-degree 2 sólo si **toda** vista jerárquica trae `groupBy` | `outline`/`mindmap` con y sin `groupBy`, y `graph` solo | `success: true` con `groupBy`; issue en `relations.1.to` sin `groupBy`; `graph` solo acepta; una sola vista jerárquica sin `groupBy` rechaza el documento entero |
-| `buildHierarchy` con `groupBy` y con relaciones (6) | La rama de agrupación ignora las relaciones; sin `groupBy` manda el árbol | items, relaciones y facetas de borde | raíces `group:plan:D`/`group:plan:T` + la ficha sin valor como raíz hoja; la cadena `a → b → c` anida; un `groupBy` inexistente cae al árbol por relaciones; los items filtrados no crean grupos con hijos; el layout no deja aristas fantasma |
+| `buildHierarchy` con `groupBy` y con relaciones (9) | La rama de agrupación ignora las relaciones; sin `groupBy` manda el árbol; las opciones sin fichas no crean grupo | items, relaciones y facetas de borde | raíces `group:plan:D`/`group:plan:T` + la ficha sin valor como raíz hoja; la cadena `a → b → c` anida; un `groupBy` inexistente cae al árbol por relaciones; los items filtrados dejan sólo el grupo con fichas («1 ficha») y sin «0 fichas»; sin fichas visibles no queda ningún grupo; las fichas sin valor siguen como raíces sueltas; el layout no deja aristas fantasma |
+
+### `views.default-facet.edge.test.tsx`
+
+11 tests de regresión de T-3: el `default` de una faceta sólo se aplica si algún ítem lo lleva.
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| `initialFacetSelection` (8) | El helper puro que arma la selección inicial | facetas `segmented`, `select` con `options: []`, faceta con id heredado y un id `constructor` | default presente → ese valor; default ausente → `all`; default `all` → `all`; sin fichas → `all`; default derivado presente → ese valor; default derivado ausente → `all`; id heredado → sólo el valor propio; la selección no hereda de `Object.prototype` |
+| el navegador abre el documento con todas sus fichas (3) | El SSR de `DossierBrowser` con un `default` sin ítems | documento v2 con `default: "Z"` e ítems `D`/`T`, y el caso `select` con `options: []` | el schema sigue aceptando el documento; «2 de 2 fichas» sin «Ninguna ficha coincide con los filtros.»; el desplegable derivado arranca en «Todos» y no ofrece `<option value="alto">` |
+
+### `views.group.edge.test.tsx`
+
+4 tests de regresión de T-4: la jerarquía con `groupBy` no deja grupos vacíos.
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| una opción sin fichas no crea grupo | `buildHierarchy` descarta la columna vacía | faceta con opciones `D`/`T` y un ítem `T` | raíces `["group:plan:T"]` |
+| el esquema no renderiza el grupo vacío | `OutlineView` con `groupBy` | un ítem `T` | sin «Desarrollo» ni «0 fichas»; con «Soporte» y «1 ficha» |
+| el mapa mental no dibuja la caja del grupo vacío | `MindMapView` con `groupBy` | un ítem `T` | sin «Desarrollo» ni «0 fichas»; con «Soporte» |
+| las fichas sin valor de faceta siguen como raíces sueltas | La columna `missing` de la jerarquía | un ítem sin la faceta | la ficha suelta en el esquema, sin «0 fichas» ni «Sin Plan» |
 
 ### `extensions-read-error.test.ts`
 
@@ -316,7 +336,7 @@ tester de cierre).
 | Test | Qué prueba | Entrada | Salida esperada |
 |---|---|---|---|
 | el filtro se aplica antes de cada vista (10) | `filterItems` antes de `boardColumns`, `tableCell`, `buildHierarchy`, `layoutTree` y `buildGraph` | items, facetas y relaciones de borde | la columna declarada queda vacía sin inventar la de faltantes; la celda de una faceta ausente queda vacía; esquema, mapa mental y grafo descartan las aristas con un extremo invisible; con `all` las aristas se conservan; una búsqueda sin coincidencias deja la lista vacía |
-| estado vacío en SSR (3) | Los dos mensajes del estado vacío y el conteo | `DossierBrowser` con items vacíos, con un filtro que no deja fichas y con el filtro por defecto | «Este documento no tiene fichas.»; «Ninguna ficha coincide con los filtros.» con «0 de 4 fichas»; con el default que sí casa, «1 de 4 fichas» y una sola ficha |
+| estado vacío en SSR (3) | Los dos mensajes del estado vacío y el conteo | `DossierBrowser` con items vacíos, con dos facetas cuyos defaults no coinciden y con el default que sí casa | «Este documento no tiene fichas.»; «Ninguna ficha coincide con los filtros.» con «0 de 4 fichas»; con el default que sí casa, «1 de 4 fichas» y una sola ficha |
 
 ### `documents-read-error.test.ts`
 
@@ -508,7 +528,7 @@ y `data/zz-fix-graph.json` borrados; servidor terminado con `kill $(lsof -ti:321
 | `/d/dossier-demo` | 200, 8 cards | 200, 8 `data-slot="card"` |
 | `/e/demo-mapa.html` | 200 con las cinco cabeceras de aislamiento | 200, `content-security-policy: sandbox allow-scripts allow-popups allow-forms; frame-ancestors 'self'`, `x-content-type-options: nosniff`, `cache-control: no-store`, `referrer-policy: no-referrer`, `content-type: text/html; charset=utf-8` |
 | `/e/demo-mapa.html` con `chmod 000` sobre el anexo | 500 con el cuerpo «No se pudo leer la extensión» | 500, `content-type: text/plain;charset=UTF-8`, cuerpo «No se pudo leer la extensión»; permisos restaurados a 644 |
-| `/d/zz-default-vacio` (ficha temporal, `default` de faceta sin ítems) | 200 | 200 con «Ninguna ficha coincide con los filtros.» y «0 de 2 fichas» (bug T-3, ver `bugs-tester-cierre.md`); temporal borrado |
+| `/d/zz-default-vacio` (ficha temporal, `default` de faceta sin ítems) | 200 | 200 con «Ninguna ficha coincide con los filtros.» y «0 de 2 fichas» (bug T-3 reproducido en runtime; corregido después, ver `bugs.md`) |
 
 Theming `next-themes` sobre el HTML servido (`/`, build de producción):
 
@@ -528,25 +548,19 @@ Theming `next-themes` sobre el HTML servido (`/`, build de producción):
 ## Bugs y observaciones abiertas
 
 Sin rojos en la suite. El tester en contexto cero dejó dos bugs (T-1 y T-2) documentados en
-`bugs.md`, ambos corregidos con tests de regresión en `views.bugs.test.tsx`. Queda abierto
-H-M2 (MEDIO aceptado y documentado, sin cambio de código).
+`bugs.md`, ambos corregidos con tests de regresión en `views.bugs.test.tsx`. La ronda de cierre
+(`test/vistas-cierre`) encontró dos bugs más (T-3 y T-4), también corregidos y registrados en
+`bugs.md` con sus tests de regresión (`views.default-facet.edge.test.tsx` y
+`views.group.edge.test.tsx`). Queda abierto H-M2 (MEDIO aceptado y documentado, sin cambio de
+código).
 
-La ronda de cierre (`test/vistas-cierre`) encontró dos bugs nuevos, documentados en
-`bugs-tester-cierre.md` sin tocar el código de la app:
-
-- **T-3 (ALTO) — un `default` de faceta que ningún ítem lleva deja el documento vacío al abrirlo:**
-  el schema valida que `default` esté entre las `options` declaradas pero no que ningún ítem lo
-  lleve; `DossierBrowser` siembra los filtros con `facet.default` y el documento se renderiza
-  vacío («Ninguna ficha coincide con los filtros.») en la primera carga. Reproducido en runtime
-  (`/d/zz-default-vacio` → 200 con «0 de 2 fichas») y en SSR. Con `kind: "select"` y `options: []`
-  el `default` ni siquiera aparece como opción, así que no se puede revertir desde la barra.
-- **T-4 (BAJO) — la vista jerárquica deja grupos vacíos:** con `groupBy`, `buildHierarchy` crea un
-  nodo raíz por cada opción declarada de la faceta, aunque ninguna ficha la lleve («0 fichas»),
-  y en el mapa mental cada grupo vacío suma una caja. Reproducido en SSR
-  (`OutlineView` y `MindMapView` con `groupBy: "plan"`).
-
-Los tests que demuestran ambos quedan como código en `bugs-tester-cierre.md`, no como archivos
-fallando en la suite.
+- **T-3 (ALTO) — un `default` de faceta que ningún ítem lleva dejaba el documento vacío al abrirlo:**
+  corregido con `initialFacetSelection` (`services/document-filters.ts`), que sólo aplica el
+  `default` si algún ítem lleva ese valor; el contrato del schema no cambia (el documento sigue
+  siendo válido) y la app arranca en «Todos» cuando el default no casa.
+- **T-4 (BAJO) — la vista jerárquica dejaba grupos vacíos:** corregido en la rama `groupBy` de
+  `buildHierarchy`, que descarta las columnas sin fichas; las fichas sin valor de la faceta
+  siguen como raíces sueltas y el tablero conserva su columna declarada vacía.
 
 - **H-M2 — carrera entre proxy y página:** si `data/<slug>.json` existe cuando corre `src/proxy.ts`
   pero desaparece antes de que `d/[slug]/page.tsx` lea, `loading.tsx` ya abrió el stream y la UI
@@ -597,6 +611,8 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
 | V-B5 | `schema-v2.test.ts` · views vacío se rechaza en views + `views.test.ts` · views ausente y lista vacía devuelven cards |
 | T-1 | `views.bugs.test.tsx` · el centinela `__sin-valor` no colisiona con un valor de opción (columnas, jerarquía y render SSR sin `console.error`) |
 | T-2 | `views.bugs.test.tsx` · la lectura de facetas no hereda del prototipo (`boardColumns`, `tableCell`, `buildHierarchy`, `filterItems`, `facetOptions` y el schema sigue aceptando el id) |
+| T-3 | `views.default-facet.edge.test.tsx` · `initialFacetSelection` (default presente, ausente, `all`, derivado, id heredado) y el SSR de `DossierBrowser` con un `default` sin ítems |
+| T-4 | `views.group.edge.test.tsx` · la jerarquía, el esquema y el mapa mental sin grupo vacío; `views-hierarchy.edge.test.ts` · «con groupBy y items filtrados no aparecen grupos vacíos» |
 
 ## Qué NO está cubierto
 

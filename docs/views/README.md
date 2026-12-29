@@ -70,6 +70,11 @@ Las relaciones alimentan el esquema, el mapa mental y el grafo. El esquema y el 
 agrupar por faceta en su lugar (`config.groupBy`); cuando no hay `groupBy`, usan las relaciones como
 jerarquía padre-hijo.
 
+Cuando una vista jerárquica usa `groupBy`, la jerarquía crea **un grupo por cada valor con fichas
+visibles**: una opción declarada que ninguna ficha visible lleva no genera grupo (ni nodo «0
+fichas» en el esquema, ni caja vacía en el mapa mental). Las fichas sin valor de esa faceta quedan
+como raíces sueltas. El tablero no cambia: conserva la columna declarada aunque esté vacía.
+
 ## Validación
 
 `src/app/(dossier)/schemas.ts` valida la forma con `z.discriminatedUnion("mode", …)` y las

@@ -2,9 +2,10 @@
 
 ## Hallazgos abiertos
 
-Estado tras las rondas de fixes del review de integridad en contexto cero y del tester en contexto
-cero sobre `dossier.v2`. Los hallazgos de las tres rondas (H-*, V-* y T-*) están resueltos y
-registrados en `## Resueltos`. Queda **H-M2** como MEDIO conocido, aceptado y documentado.
+Estado tras las rondas de fixes del review de integridad en contexto cero, del tester en contexto
+cero sobre `dossier.v2` y de la ronda de cierre del tester sobre las vistas. Los hallazgos de las
+cuatro rondas (H-*, V-* y T-*) están resueltos y registrados en `## Resueltos`. Queda **H-M2** como
+MEDIO conocido, aceptado y documentado.
 
 Conteo: **CRÍTICO 0 · ALTO 0 · MEDIO 1 (aceptado) · BAJO 0**.
 
@@ -215,6 +216,56 @@ Conteo: **CRÍTICO 0 · ALTO 0 · MEDIO 1 (aceptado) · BAJO 0**.
   del prototipo» (9 casos: `boardColumns`, `tableCell` con y sin valor propio, `buildHierarchy`,
   `filterItems`, `facetOptions`, el prototipo de `Object` intacto y el schema sigue aceptando el
   id).
+
+### T-3 — Un `default` de faceta que ningún ítem lleva dejaba el documento vacío al abrirlo (ALTO)
+
+- **Causa:** `DossierBrowser` sembraba el estado inicial de filtros con `facet.default` sin
+  verificarlo contra los ítems, y `filterItems` aplica el valor como igualdad estricta: un valor
+  que nadie lleva dejaba la lista vacía. El schema sólo valida que `default` esté entre las
+  `options` declaradas, no que algún ítem lo lleve.
+- **Comportamiento anterior:** un documento `dossier.v2` **válido según el schema y aceptado por
+  `bun run check`** se renderizaba completamente vacío en la primera carga: la barra de filtros
+  marcaba la opción sin ítems como activa (`aria-pressed="true"`), el contador decía «0 de N
+  fichas» y el cuerpo mostraba «Ninguna ficha coincide con los filtros.» — un mensaje que culpa
+  al lector por un filtro que él no tocó. Con `kind: "select"` y `options: []` (opciones
+  derivadas) el fallo era peor: el `default` no aparecía ni como opción del desplegable, así que
+  el `<select>` se renderizaba con un value sin `<option selected>` y no había forma de volver al
+  valor que sí correspondía a un ítem.
+- **Comportamiento nuevo:** `initialFacetSelection(facets, items)` devuelve, por faceta,
+  `facet.default` **sólo si algún ítem lleva ese valor propio** en `item.facets[facet.id]` (leído
+  con `facetValue`, sin acceso directo al objeto), y `"all"` en caso contrario. `DossierBrowser` usa
+  ese helper en el `useState` inicial: el documento abre con todas sus fichas y la barra queda en
+  «Todos». **No se endureció el contrato**: un `default` sin ítems sigue siendo un documento
+  válido y `bun run check` lo acepta; no es un error de validación.
+- **Fix:** commit `60a1eb9` (`fix(vistas): T-3 el default de faceta sólo aplica si algún ítem lo
+  lleva`), en `src/app/(dossier)/services/document-filters.ts` (helper nuevo) y
+  `src/app/(dossier)/components/DossierBrowser.tsx` (estado inicial).
+- **Test que lo cubre:** `__tests__/views.default-facet.edge.test.tsx` — «T-3 · initialFacetSelection»
+  (8 casos: default presente, ausente, `"all"`, sin fichas, opciones derivadas presentes y
+  ausentes, id de faceta heredado y prototipo intacto) y «T-3 · el navegador abre el documento con
+  todas sus fichas» (3 casos: el schema sigue aceptando el documento, el SSR muestra «2 de 2
+  fichas» sin el mensaje de filtros y el desplegable derivado arranca en «Todos»).
+
+### T-4 — La vista jerárquica dejaba grupos vacíos cuando la faceta de agrupación tenía opciones sin ítems (BAJO)
+
+- **Causa:** en la rama `groupBy` de `buildHierarchy` se creaba un nodo raíz por cada **opción
+  declarada** de la faceta, aunque ninguna ficha visible la llevara; el nodo llevaba el rótulo de
+  la opción y el subtítulo «0 fichas», y en el mapa mental ocupaba una caja con su `<svg>` y su
+  posición. El caso más visible era el filtrado: al filtrar por otra faceta, las opciones de la
+  faceta de agrupación quedaban vacías y sus grupos sobrevivían con «0 fichas».
+- **Comportamiento anterior:** `buildHierarchy` devolvía `["group:plan:D", "group:plan:T"]` con
+  `group:plan:D` sin hijos y «0 fichas» como primer `<li>` del esquema.
+- **Comportamiento nuevo:** la rama `groupBy` descarta las columnas con `column.items.length === 0`:
+  la jerarquía tiene **un grupo por cada valor con fichas visibles**. Las fichas sin valor de esa
+  faceta siguen saliendo como raíces sueltas (columna `missing`, que ya emitía los ítems
+  directamente). El tablero no cambia: conserva la columna declarada aunque esté vacía.
+- **Fix:** commit `ca3826c` (`fix(vistas): T-4 la jerarquia con groupBy no crea grupos vacios`), en
+  `src/app/(dossier)/services/view-models.ts` (`buildHierarchy`).
+- **Test que lo cubre:** `__tests__/views.group.edge.test.tsx` — «T-4 · la jerarquía con groupBy no
+  deja grupos vacíos» (4 casos: la jerarquía, el esquema y el mapa mental sin grupo vacío, y las
+  fichas sin valor como raíces sueltas) y `__tests__/views-hierarchy.edge.test.ts` — el caso
+  «con groupBy y items filtrados no aparecen grupos vacíos» (ajustado: la opción `D` sin fichas
+  ya no crea grupo) más tres regresiones nuevas.
 
 ### H-A1 — `decodeURIComponent` sin guardia: URI malformado daba 500 (ALTO)
 
@@ -507,5 +558,5 @@ Conteo: **CRÍTICO 0 · ALTO 0 · MEDIO 1 (aceptado) · BAJO 0**.
   adapter verifica contención dentro de `extensions/` y exige archivo regular.
 - Proxy: `decodeURIComponent` en `try/catch` con rewrite a `/__no-encontrado`; la ruta existe en
   `src/app/__no-encontrado/page.tsx` y llama a `notFound()`.
-- Suite: 19 archivos, 343 tests, 0 fail; `bun run typecheck`, `bun run lint`, `bun run build` y
+- Suite: 26 archivos, 400 tests, 0 fail; `bun run typecheck`, `bun run lint`, `bun run build` y
   `bun run check` en 0. Sin push ni merge.
