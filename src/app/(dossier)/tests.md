@@ -3,7 +3,7 @@
 ## Cómo correrlos
 
 ```bash
-bun test                                        # toda la suite (14 archivos, 206 tests)
+bun test                                        # toda la suite (19 archivos, 343 tests)
 bun test "src/app/(dossier)/__tests__"          # solo este dominio
 bun test "src/app/(dossier)/__tests__/check.test.ts"
 ```
@@ -101,6 +101,25 @@ copias están en `dossier.v2`). El service se arma en cada test con
 | id de extensión duplicado | Unicidad de `extensions[].id` | dos extensiones con id `grafico` | issue en `extensions.1.id` |
 | item.extension que no declara ninguna extensión | Referencia a extensión | item con `extension: "grafico"` sin `extensions` | issue en `items.0.extension` |
 
+### `schema-v2.edge.test.ts`
+
+59 tests de borde del schema `dossier.v2` en contexto cero (escritos por el tester).
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| longitudes límite de los campos nuevos (10) | Límites inclusivos y exclusivos de `views[].title` (60), `extensions[].title` (80), `extensions[].caption` (200) y `relations[].label` (60) | strings del largo máximo y del largo máximo + 1 | `success: true` en el límite; issue en `views.0.title`, `extensions.0.title`, `extensions.0.caption` o `relations.0.label` al pasarlo |
+| el título de vista con espacios alrededor se recorta y sigue siendo válido | Trim de los campos nuevos | `"   Vista   "` | `success: true` con el título recortado |
+| la etiqueta de relación con espacios se recorta | Trim de `relations[].label` | `"  etiqueta  "` | `success: true` con la etiqueta recortada |
+| HTML, unicode y emoji (5) | El schema no filtra HTML (lo escapa el renderer) y el patrón de id no admite emoji | `<script>` en título/descripción, emoji en `items[].id` y en un valor de opción | HTML y emoji en texto: `success: true`; emoji en id: issue en `items.0.id` |
+| ids reservados (6) | `RESERVED_KEYS` (`__proto__`, `constructor`, `prototype`) en id de vista, id de faceta y clave de faceta de un item | id/clave reservados | issue en `views.0.id`, `facets.0.id` o `items.0.facets.__proto__`; el prototipo global queda intacto |
+| config por modo (5) | `board` y `table` exigen `config`; `outline`, `graph` (con relaciones) y `cards` no | vista sin `config` | issue en `views.0.config` para board y table; `success: true` para las otras |
+| facetas select sin opciones (3) | `options: []` en `select` acepta cualquier valor y admite `groupBy` | faceta `select` derivada | `success: true`; `groupBy` con id reservado: issue en `views.0.config.groupBy` |
+| columnas de tabla al borde (8) | `field:` sin etiqueta, con espacios o con etiqueta inexistente se rechazan; `field:` con espacios en la etiqueta se acepta; `facet:` con id reservado o inexistente se rechaza; columnas duplicadas | columnas hostiles de `views[].config.columns` | issue en `views.0.config.columns.0` o en el índice de la repetida |
+| muchas vistas y defaults (4) | veinte vistas distintas se aceptan; tres `default: true` o tres ids repetidos se rechazan; `default: false` no cuenta como default duplicado | 20 y 3 vistas | `success: true` para las distintas; issue en `views.1.default`, `views.2.default` o `views.2.id` |
+| relaciones al borde (7) | Ciclo de tres nodos se rechaza; el diamante es válido con `graph` y se rechaza con `mindmap`/`outline` sin `groupBy`, y se acepta si la vista jerárquica agrupa por faceta; `graph` con `relations: []` se rechaza; una relación invertida no es ciclo | grafos con diamante y ciclo | issue en `relations.2.to`, `relations.3.to` o `views.0.mode` según el caso |
+| extensiones al borde (8) | `src` con mayúsculas, barra, punto, espacios o guion bajo se rechaza; `kind` desconocido se rechaza; `items[].extension` a una extensión no declarada se rechaza; una extensión sin `src` se rechaza | extensión hostil | issue en `extensions.0.src`, `extensions.0.kind` o `items.0.extension` |
+| documentos de ejemplo (3) | Un `dossier.v1` completo de ejemplo, un `dossier.v2` mínimo con una vista `cards` y un `dossier.v2` con `items: []` se aceptan | documentos de ejemplo | `success: true` en los tres |
+
 ### `extensions.test.ts`
 
 | Test | Qué prueba | Entrada | Salida esperada |
@@ -116,6 +135,16 @@ copias están en `dossier.v2`). El service se arma en cada test con
 | delega la lectura de un src válido | El service no filtra lo válido | `grafico` | `ok: true` |
 | valida el src antes de delegar | Guarda del service | src inválido o traversal | `not_found` y `exists` false |
 | exists refleja el repositorio | Delegación | `grafico`, `no-existe` | `true`, `false` |
+
+### `extensions.edge.test.ts`
+
+20 tests de borde del repositorio de anexos y de la ruta `/e/[file]` (escritos por el tester).
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| src inválidos en `FileExtensionRepository` (10) | El patrón `/^[a-z0-9-]+\.html$/` y la política de no seguir symlinks | src con mayúsculas, punto, guion bajo, vacío, espacios, codificado en porcentaje o barra; symlink; directorio `.html` | `exists` false y `readHtml` `not_found` en todos; `exists` coincide con `readHtml` en cada src |
+| ruta `/e/[file]` (8) | El `GET` con un `Request` real sirve el anexo con las cabeceras de aislamiento exactas y responde 404 ante nombre inexistente, traversal con puntos, traversal codificado, mayúsculas, extensión distinta de `.html`, null byte y nombre vacío | `GET /e/<src>.html` | 200 con `content-security-policy: sandbox allow-scripts allow-popups allow-forms`, `x-content-type-options: nosniff`, `cache-control: no-store` y `referrer-policy: no-referrer`; 404 en los casos hostiles |
+| `checkData` con anexos faltantes (2) | Un anexo faltante da una failure por documento, con o sin `extensionExists` | dos documentos, uno con anexo ausente | dos failures, una por documento; sin `extensionExists` los documentos con extensiones siguen siendo válidos |
 
 ### `search.test.ts`
 
@@ -163,10 +192,10 @@ copias están en `dossier.v2`). El service se arma en cada test con
 | sin vistas devuelve cards | `resolveActiveViewId` con lista vacía | `[]` | `"cards"` |
 | con default único gana el default | `default: true` | dos vistas | id de la que lo marca |
 | sin default gana la primera | Orden de la lista | dos vistas | id de la primera |
-| usa las opciones declaradas con su label | Orden y etiqueta del tablero | faceta con opciones | claves `D`/`T`, label «Desarrollo» |
-| una faceta sin opciones deriva los valores presentes | Derivación por primer valor visto | faceta `select` sin opciones | claves en orden de aparición, label = valor |
-| los items sin valor van a una columna final | Bucket `__sin-valor` | ficha sin la faceta | última columna, label «Sin Plan» |
-| un valor fuera de las opciones va al final con su valor | Valor desconocido | `plan: "Z"` | columna `Z` al final, label `Z` |
+| usa las opciones declaradas con su label | Orden y etiqueta del tablero | faceta con opciones | claves `value:D`/`value:T`, label «Desarrollo» |
+| una faceta sin opciones deriva los valores presentes | Derivación por primer valor visto | faceta `select` sin opciones | claves `value:B`/`value:A` en orden de aparición, label = valor |
+| los items sin valor van a una columna final | Bucket `__sin-valor` | ficha sin la faceta | última columna, label «Sin Plan», kind `missing` |
+| un valor fuera de las opciones va al final con su valor | Valor desconocido | `plan: "Z"` | columna `value:Z` al final, label `Z` |
 | sin faceta no hay columnas | Faceta inexistente | `undefined` | `[]` |
 | columnas base con texto | `id`, `title`, `subtitle`, `summary` | ficha completa | `{ kind: "text", text }` |
 | columnas base con arreglos | `badges`, `chips`, `links` | ficha completa | `kind` `badges`/`chips`/`links` |
@@ -194,6 +223,53 @@ copias están en `dossier.v2`). El service se arma en cada test con
 | las fichas sin aristas visibles quedan como raíces en la primera columna | V-M1: huérfanas como raíces | `a → b` con `b` invisible | `depth` 0, `x` 0, ancho de una columna |
 | un grafo sin relaciones no deja una columna muerta | V-M1: ancho sin columna vacía | tres fichas sin aristas | `depth` 0, `x` 0, ancho de una columna |
 | las jerarquías y las huérfanas comparten la primera columna | V-M1: raíces y jerarquía | `a → b` y `c` suelta | `a` 0, `b` 1, `c` 0 |
+
+### `views.edge.test.ts`
+
+33 tests de borde de los view-models puros (escritos por el tester).
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| `boardColumns` al borde (7) | Sin faceta no hay columnas; con items vacíos salen las declaradas vacías; una faceta sin opciones deriva los valores por orden de aparición; un valor repetido acumula en una sola columna; un valor fuera de las opciones va al final con su label; la columna sin valor va al final con el label de la faceta; no muta el array de items | facetas e items de borde | `[]`, `value:D`/`value:T`, `value:D`/`value:T`/`__sin-valor`, una columna por valor, `value:Z`, kind `missing` con label «Sin Plan» y el array intacto |
+| `tableCell` al borde (7) | Fields vacíos o con label duplicado, links/badges/chips vacíos, field con arreglo, field con string vacío, faceta no declarada con valor y `columnLabel` | fichas de borde | `{ kind: "empty" }`, el primer field duplicado, el arreglo unido con coma, el valor crudo y los labels de faceta y campo |
+| `buildHierarchy` al borde (6) | `groupBy` con faceta sin opciones agrupa por valor presente; los items sin valor quedan como raíces hoja; una arista cuyo extremo no está en los items se descarta; sin relaciones queda un bosque plano; con relaciones los huérfanos quedan como raíces; una cadena profunda anida los descendientes | items y relaciones de borde | `group:plan:D`, `group:plan:T` y la ficha suelta; raíces esperadas; descendientes anidados |
+| `layoutTree` al borde (5) | Un solo nodo da una columna; los ids repetidos se desambiguan con sufijo; con 30 nodos no hay coordenadas no finitas ni ids repetidos; el layout es determinista; el ancho crece con la profundidad y el alto con las hojas | bosques de 1, 2 y 30 nodos | `x`/`y` finitos, ids únicos, dos llamadas idénticas y ancho/alto según la profundidad y las hojas |
+| `buildGraph` al borde (5) | Las aristas con extremos invisibles se descartan; una cadena de dos nodos va a columnas contiguas; los nodos aislados quedan en la primera columna; un ciclo no cuelga la profundidad; el label de la arista se conserva | relaciones y nodos de borde | aristas filtradas, `depth` creciente, sin NaN y `edges[0].label` intacto |
+| filtro y vista juntos (3) | Al filtrar desaparece la arista cuyo extremo salió; el grafo filtrado no muestra aristas con extremos ausentes; el filtro por texto deja las fichas que coinciden | items filtrados | jerarquía sin hijos, grafo sin aristas y la ficha que coincide |
+
+### `views-render.test.tsx`
+
+12 tests de render SSR de las seis vistas con `react-dom/server` (escritos por el tester).
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| `CardsView` (2) | Escapa el HTML del título y del resumen y muestra el enlace del anexo de la ficha | item con `<script>`, `<img onerror>` e `<iframe>` y `extension` | `&lt;script&gt;` y `&lt;img`, sin `<script>`/`<iframe>`/`<img`; «Anexo: Mapa de ejemplo» y `href="/e/demo-mapa.html"` |
+| `BoardView` (2) | Agrupa por la faceta y escapa el texto; avisa cuando la faceta de agrupación no existe | items con faceta `plan` y `groupBy` inexistente | `aria-label="Desarrollo"` y `aria-label="Soporte"` con el HTML escapado; «no declara una faceta válida» |
+| `TableView` (2) | Emite tabla con `caption`, `th scope="col"` y anexo; escapa el HTML dentro de la celda | columnas `id`, `title`, `facet:plan`, `field:Publicado` | `<table>`, `<caption>Tabla</caption>`, `<th scope="col">`, el anexo y `&lt;script&gt;` |
+| `OutlineView` (1) | Lista la jerarquía y escapa el texto | item hostil con relación | `aria-label="Esquema"` y `&lt;script&gt;` |
+| `MindMapView` (2) | Dibuja el SVG decorativo y la lista equivalente; no falla con items vacíos ni sin relaciones | dos items con relación | `<svg>`, `aria-hidden="true"`, `focusable="false"`, `<details>`, «Lista equivalente»; sin excepción en los bordes |
+| `GraphView` (2) | Dibuja el SVG decorativo y la lista equivalente con la etiqueta de la arista; no falla con items vacíos ni sin relaciones | dos items con relación etiquetada | `<svg>`, `aria-hidden="true"`, `<details>`, «Lista equivalente», «similar»; sin excepción en los bordes |
+| las seis vistas del demo v2 se renderizan sin lanzar | Todas las vistas del demo | items, facetas y relaciones del demo | ninguna lanza |
+
+### `views.bugs.test.tsx`
+
+13 tests de regresión de los dos bugs que encontró el tester en contexto cero (T-1 y T-2).
+
+| Test | Qué prueba | Entrada | Salida esperada |
+|---|---|---|---|
+| T-1 · una opción con el valor del centinela da dos claves distintas | El centinela `__sin-valor` no puede ser también el valor de una opción | faceta `plan` con opción `{ value: "__sin-valor" }` y fichas `a` (con valor) y `b` (sin valor) | dos columnas con claves `value:__sin-valor` y `__sin-valor`, sin repetir |
+| T-1 · la opción declarada conserva su etiqueta y la ficha sin valor va aparte | La opción declarada y la columna de faltantes no se confunden | las mismas facetas y fichas | label «Sin Plan declarada» con la ficha `a`; label «Sin Plan» con la ficha `b` |
+| T-1 · la jerarquía agrupa la opción declarada y suelta la ficha sin valor | `buildHierarchy` decide por `kind`, no por igualdad de clave | `groupBy: "plan"` con la opción `__sin-valor` | raíces `group:plan:__sin-valor` (con la ficha `a` de hija) y `b` suelta |
+| T-1 · el tablero renderiza las dos columnas sin error en consola | `BoardView` usa la clave como key React y no repite | render SSR de `BoardView` | sin `console.error`; dos `<section>` con `aria-label="Sin Plan declarada"` y `aria-label="Sin Plan"` |
+| T-2 · una faceta con id heredado manda todo a la columna sin valor | Un id de faceta que existe en `Object.prototype` no se lee por prototipo | faceta `toString` y fichas sin la clave propia | una sola columna, kind `missing`, label «Sin Hereda», con las dos fichas |
+| T-2 · una ficha con la faceta propia se agrupa por su valor | La clave propia manda sobre la heredada | faceta `toString` y una ficha con `facets: { toString: "X" }` | columnas kind `value` (valor `X`, con esa ficha) y `missing` (con las otras dos) |
+| T-2 · la celda de una faceta heredada queda vacía sin valor propio | `tableCell` de `facet:toString` no devuelve la función heredada | ficha sin la clave propia | `{ kind: "empty" }` |
+| T-2 · la celda de una faceta heredada con valor propio devuelve el valor | La clave propia sí se lee | ficha con `facets: { toString: "X" }` | `{ kind: "text", text: "X" }` |
+| T-2 · la jerarquía no usa la función heredada como etiqueta | `buildHierarchy` no etiqueta con una función | `groupBy: "toString"` | raíces `a` y `b`, todas con label string y ningún id con «function» |
+| T-2 · el filtro con all incluye todo y con un valor excluye las faltantes | `filterItems` compara contra el valor propio | `{ toString: "all" }`, `{ toString: "D" }` y una ficha con valor propio `D` | las dos fichas con `all`; ninguna con `D`; sólo la ficha con valor propio con `D` |
+| T-2 · las opciones derivadas no toman la función heredada por valor | `facetOptions` deriva sólo de claves propias | faceta `toString` sin opciones | `[]` sin fichas con valor; `[{ value: "X", label: "X" }]` con una ficha con valor propio |
+| T-2 · el prototipo de Object queda intacto | La corrección no muta `Object.prototype` | — | `Object.prototype.toString` sigue siendo la función y devuelve `[object Object]` |
+| T-2 · el schema sigue aceptando un id de faceta heredado | La aceptación del schema no cambia: el bug era la lectura, no el contrato | documento v2 con faceta `toString` | `success: true` |
 
 ### `table-view.test.tsx`
 
@@ -363,7 +439,9 @@ y `data/zz-fix-graph.json` borrados; servidor terminado con `kill $(lsof -ti:321
 
 ## Bugs y observaciones abiertas
 
-Sin rojos en la suite. Queda abierto H-M2 (MEDIO aceptado y documentado, sin cambio de código):
+Sin rojos en la suite. El tester en contexto cero dejó dos bugs (T-1 y T-2) documentados en
+`bugs-tester.md`, ambos corregidos con tests de regresión en `views.bugs.test.tsx`. Queda abierto
+H-M2 (MEDIO aceptado y documentado, sin cambio de código):
 
 - **H-M2 — carrera entre proxy y página:** si `data/<slug>.json` existe cuando corre `src/proxy.ts`
   pero desaparece antes de que `d/[slug]/page.tsx` lea, `loading.tsx` ya abrió el stream y la UI
@@ -412,14 +490,17 @@ validación de slug en el adapter (H-M1/M3), ruta `/__no-encontrado` reservada (
 | V-B3 | `extension-route.test.ts` · el anexo se sirve con `frame-ancestors 'self'`; runtime `/e/demo-mapa.html` |
 | V-B4 | `schema-v2.test.ts` · una relación a sí misma deja un solo issue en `relations[i].to` |
 | V-B5 | `schema-v2.test.ts` · views vacío se rechaza en views + `views.test.ts` · views ausente y lista vacía devuelven cards |
+| T-1 | `views.bugs.test.tsx` · el centinela `__sin-valor` no colisiona con un valor de opción (columnas, jerarquía y render SSR sin `console.error`) |
+| T-2 | `views.bugs.test.tsx` · la lectura de facetas no hereda del prototipo (`boardColumns`, `tableCell`, `buildHierarchy`, `filterItems`, `facetOptions` y el schema sigue aceptando el id) |
 
 ## Qué NO está cubierto
 
 - Renderizado de componentes React (`components/Card.tsx`, `FilterBar.tsx`, `DossierBrowser.tsx`,
-  `DossierDocument.tsx`, `DocumentError.tsx`, `ViewSwitcher.tsx` y `components/views/*` salvo
-  `TableView`): no hay runner de DOM; `TableView` sí se renderiza con `react-dom/server` en
-  `table-view.test.tsx`. El resto se verifica con `bun run build`, la prueba de runtime con `curl`
-  y el recorrido manual en navegador de la ronda de vistas.
+  `DossierDocument.tsx`, `DocumentError.tsx`, `ViewSwitcher.tsx`): no hay runner de DOM. Las seis
+  vistas de `components/views/*` sí se renderizan con `react-dom/server` (`renderToStaticMarkup`)
+  en `table-view.test.tsx`, `views-render.test.tsx` y `views.bugs.test.tsx`; lo que no hay es
+  interacción (eventos, `useState`, hydration). El resto se verifica con `bun run build`, la
+  prueba de runtime con `curl` y el recorrido manual en navegador de la ronda de vistas.
 - La ruta `e/[file]/route.ts`: el `GET` se invoca con un `Request` real en
   `extension-route.test.ts` (cabeceras y 404); el HTML servido por el server real queda para la
   prueba de runtime con `curl`.
