@@ -308,7 +308,7 @@ src/app/                  Next.js 16 (App Router)
         MindMapView.tsx   mapa mental (SVG + lista equivalente)
         GraphView.tsx     grafo por capas (SVG + lista equivalente)
         ExtensionLink.tsx link a un anexo HTML
-    __tests__/            19 archivos de test
+    __tests__/            26 archivos de test
     README.md             doc del módulo (contrato, archivos, decisiones)
     tests.md / bugs.md    casos de test y registro de bugs
 src/components/
@@ -396,7 +396,7 @@ bun run build        # build de producción
 bun run start        # sirve el build en http://localhost:3000
 bun run lint         # Biome check
 bun run typecheck    # tsc --noEmit
-bun run test         # bun test (343 tests en 19 archivos)
+bun run test         # bun test (400 tests en 26 archivos)
 bun run check        # valida data/*.json contra dossier.v1/dossier.v2 (exit 1 si algo falla)
 ```
 
