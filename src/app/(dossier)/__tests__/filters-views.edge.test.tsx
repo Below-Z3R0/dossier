@@ -72,7 +72,9 @@ describe("filters-views · el filtro se aplica antes de cada vista", () => {
 
   test("la tabla deja la celda vacía cuando la faceta ya no está", () => {
     const visible = filterItems(items, { plan: "T" }, "");
-    expect(tableCell(visible[0] ?? items[0]!, "facet:plan", facets)).toEqual({
+    const first = visible[0];
+    if (!first) throw new Error("se esperaba al menos una ficha visible");
+    expect(tableCell(first, "facet:plan", facets)).toEqual({
       kind: "text",
       text: "Soporte",
     });
