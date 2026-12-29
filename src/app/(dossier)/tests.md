@@ -530,6 +530,18 @@ y `data/zz-fix-graph.json` borrados; servidor terminado con `kill $(lsof -ti:321
 | `/e/demo-mapa.html` con `chmod 000` sobre el anexo | 500 con el cuerpo «No se pudo leer la extensión» | 500, `content-type: text/plain;charset=UTF-8`, cuerpo «No se pudo leer la extensión»; permisos restaurados a 644 |
 | `/d/zz-default-vacio` (ficha temporal, `default` de faceta sin ítems) | 200 | 200 con «Ninguna ficha coincide con los filtros.» y «0 de 2 fichas» (bug T-3 reproducido en runtime; corregido después, ver `bugs.md`) |
 
+### Ronda de cierre de T-3 y T-4 (fixes)
+
+`bun run build` (exit 0) + `PORT=3261 bun run start` sobre el worktree; `curl` sin pipes; servidor
+terminado con `kill`; documento temporal `data/zz-default-vacio.json` borrado (`data/` quedó con
+sólo `dossier-demo.json`).
+
+| URL | Esperado | Real |
+|---|---|---|
+| `/d/zz-default-vacio` (fichas, `default: "Z"` sin ítems `Z`) | 200 con todas las fichas | 200, «2 de 2 fichas», sin «Ninguna ficha coincide con los filtros.», `aria-pressed="true"` en «Todos» y en «Fichas» (T-3) |
+| `/d/zz-default-vacio` (esquema por `plan`, `default: "D"`) | 200 sin grupo vacío | 200, el esquema lista sólo el grupo «Desarrollo — 1 ficha» con «Ficha A»; sin «Soporte», sin «0 fichas» (T-4) |
+| `/d/zz-default-vacio` (mapa mental por `plan`, `default: "D"`) | 200 sin caja vacía | 200, `svg width="504"`, 2 nodos (grupo y ficha), 0 apariciones de «0 fichas» (T-4) |
+
 Theming `next-themes` sobre el HTML servido (`/`, build de producción):
 
 | Qué | Esperado | Real |
@@ -557,10 +569,12 @@ código).
 - **T-3 (ALTO) — un `default` de faceta que ningún ítem lleva dejaba el documento vacío al abrirlo:**
   corregido con `initialFacetSelection` (`services/document-filters.ts`), que sólo aplica el
   `default` si algún ítem lleva ese valor; el contrato del schema no cambia (el documento sigue
-  siendo válido) y la app arranca en «Todos» cuando el default no casa.
+  siendo válido) y la app arranca en «Todos» cuando el default no casa. Verificado en runtime
+  (`/d/zz-default-vacio` → 200 con «2 de 2 fichas»).
 - **T-4 (BAJO) — la vista jerárquica dejaba grupos vacíos:** corregido en la rama `groupBy` de
   `buildHierarchy`, que descarta las columnas sin fichas; las fichas sin valor de la faceta
-  siguen como raíces sueltas y el tablero conserva su columna declarada vacía.
+  siguen como raíces sueltas y el tablero conserva su columna declarada vacía. Verificado en
+  runtime (esquema y mapa mental sin «0 fichas» ni caja vacía).
 
 - **H-M2 — carrera entre proxy y página:** si `data/<slug>.json` existe cuando corre `src/proxy.ts`
   pero desaparece antes de que `d/[slug]/page.tsx` lea, `loading.tsx` ya abrió el stream y la UI
